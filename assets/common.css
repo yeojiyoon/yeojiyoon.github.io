@@ -1,7 +1,7 @@
 /* Pink Diary Widgets — shared styles */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: transparent; }
-html { font-size: calc(15px * var(--fs, 1)); }
+html { font-size: calc(17.5px * var(--fs, 1)); }
 body {
   font-family: var(--font), 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   color: var(--ink);
@@ -24,9 +24,6 @@ button { font: inherit; color: inherit; }
   flex-direction: column;
   padding: 18px 18px 14px;
   background-color: var(--card);
-  background-image: radial-gradient(circle, var(--dot) 1.1px, transparent 1.4px);
-  background-size: 16px 16px;
-  background-position: 7px 7px;
   border: 1.5px solid var(--line);
   border-radius: var(--radius, 18px);
   box-shadow: var(--shadow);

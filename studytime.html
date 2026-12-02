@@ -13,8 +13,8 @@
   .bar { width: 70%; max-width: 30px; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, var(--accent), var(--accent-deep)); min-height: 3px; transition: height .4s cubic-bezier(.3, .9, .3, 1); position: relative; }
   .col.today .bar { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--accent); }
   .col.empty .bar { background: var(--accent-faint); border: 1px dashed var(--line); }
-  .v { font-size: .62rem; color: var(--muted); height: 1em; }
-  .d { font-size: .7rem; color: var(--muted); }
+  .v { font-size: .74rem; color: var(--muted); height: 1em; }
+  .d { font-size: .74rem; color: var(--muted); }
   .col.today .d { color: var(--accent-deep); }
   .goal { position: relative; flex: none; height: 8px; border-radius: 99px; background: var(--accent-faint); border: 1px solid var(--line); margin-top: 8px; overflow: hidden; }
   .goal i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--accent), var(--accent-deep)); border-radius: 99px; transition: width .4s; }
@@ -29,7 +29,7 @@
   <div class="sub" id="sub"></div>
   <div class="chart" id="chart"></div>
   <div class="goal"><i id="gbar"></i></div>
-  <div class="add"><span class="muted" style="font-size:.72rem">오늘</span>
+  <div class="add"><span class="muted" style="font-size: .74rem">오늘</span>
     <button class="btn ghost" data-m="-15">−15분</button><button class="btn" data-m="25">+25분</button><button class="btn" data-m="50">+50분</button><button class="btn ghost" data-m="60">+1시간</button></div>
 </div>
 <script>

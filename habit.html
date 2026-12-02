@@ -11,7 +11,7 @@
   .head .rng { flex: 1; font-size: .82rem; color: var(--muted); }
   .head .icon-btn { width: 24px; height: 24px; }
   .tbl { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, minmax(20px, 30px)) 2.4em; align-content: start; row-gap: 3px; column-gap: 2px; }
-  .th { font-size: .68rem; color: var(--muted); text-align: center; padding-bottom: 2px; }
+  .th { font-size: .74rem; color: var(--muted); text-align: center; padding-bottom: 2px; }
   .th.today { color: var(--accent-deep); }
   .th.today::after { content: ''; display: block; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); margin: 1px auto 0; }
   .nm { font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: center; padding-right: 6px; }
@@ -22,7 +22,7 @@
   .cell:not(.future):hover svg { stroke: var(--accent); }
   .cell.on svg { fill: var(--accent); stroke: var(--accent); animation: beat .35s ease; }
   @keyframes beat { 40% { transform: scale(1.3); } }
-  .cnt { font-size: .7rem; color: var(--muted); align-self: center; text-align: right; }
+  .cnt { font-size: .74rem; color: var(--muted); align-self: center; text-align: right; }
   .foot { flex: none; display: flex; align-items: center; gap: 10px; font-size: .76rem; color: var(--muted); padding-top: 6px; border-top: 1.5px dashed var(--line); }
   .bar { flex: 1; height: 8px; border-radius: 99px; background: var(--accent-faint); border: 1px solid var(--line); overflow: hidden; }
   .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-deep)); border-radius: 99px; transition: width .4s; }
