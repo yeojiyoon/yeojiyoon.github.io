@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이번 주 공부 시간 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css"><script src="assets/common.js"></script>
+<!-- params: goal=20 (주간 목표 시간) -->
+<style>
+  .sub { font-size: .76rem; color: var(--muted); margin: 6px 2px 4px; flex: none; display: flex; gap: 8px; align-items: baseline; }
+  .sub b { color: var(--accent-deep); font-weight: inherit; font-size: 1.05rem; }
+  .chart { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; padding-top: 14px; }
+  .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+  .bar { width: 70%; max-width: 30px; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, var(--accent), var(--accent-deep)); min-height: 3px; transition: height .4s cubic-bezier(.3, .9, .3, 1); position: relative; }
+  .col.today .bar { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--accent); }
+  .col.empty .bar { background: var(--accent-faint); border: 1px dashed var(--line); }
+  .v { font-size: .62rem; color: var(--muted); height: 1em; }
+  .d { font-size: .7rem; color: var(--muted); }
+  .col.today .d { color: var(--accent-deep); }
+  .goal { position: relative; flex: none; height: 8px; border-radius: 99px; background: var(--accent-faint); border: 1px solid var(--line); margin-top: 8px; overflow: hidden; }
+  .goal i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--accent), var(--accent-deep)); border-radius: 99px; transition: width .4s; }
+  .add { flex: none; display: flex; gap: 5px; padding-top: 8px; align-items: center; }
+  .add .btn { padding: 4px 10px; font-size: .76rem; }
+  .add .grow { flex: 1; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="sub" id="sub"></div>
+  <div class="chart" id="chart"></div>
+  <div class="goal"><i id="gbar"></i></div>
+  <div class="add"><span class="muted" style="font-size:.72rem">오늘</span>
+    <button class="btn ghost" data-m="-15">−15분</button><button class="btn" data-m="25">+25분</button><button class="btn" data-m="50">+50분</button><button class="btn ghost" data-m="60">+1시간</button></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('this week ⏳'));
+  const GOAL = Math.max(1, +PD.param('goal', 20));
+  const data = () => PD.store.get('min', {});
+  const fmt = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? (m % 60) : ''}` : m ? `${m}m` : '';
+  function render() {
+    const mins = data(), today = PD.sod(new Date());
+    const mon = new Date(today); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return d; });
+    const vals = days.map((d) => mins[PD.ymd(d)] || 0), max = Math.max(120, ...vals), total = vals.reduce((a, b) => a + b, 0);
+    document.getElementById('chart').innerHTML = days.map((d, i) => `<div class="col ${+d === +today ? 'today' : ''} ${vals[i] ? '' : 'empty'}"><span class="v num">${fmt(vals[i])}</span><div class="bar" style="height:${Math.max(3, vals[i] / max * 100)}%"></div><span class="d">${PD.WD[d.getDay()]}</span></div>`).join('');
+    const h = total / 60;
+    document.getElementById('sub').innerHTML = `<b class="num">${h.toFixed(1)}시간</b><span>/ 목표 ${GOAL}시간 ${h >= GOAL ? '🎉' : ''}</span>`;
+    document.getElementById('gbar').style.width = Math.min(100, h / GOAL * 100) + '%';
+  }
+  document.querySelector('.add').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const m = data(), k = PD.ymd(new Date()); m[k] = Math.max(0, (m[k] || 0) + +b.dataset.m); if (!m[k]) delete m[k]; PD.store.set('min', m); if (+b.dataset.m > 0) PD.burst(e.clientX, e.clientY, 6); render(); };
+  render();
+})();
+</script>
+</body>
+</html>

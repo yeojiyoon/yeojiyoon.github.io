@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공부 잔디 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css"><script src="assets/common.js"></script>
+<!-- params: weeks=20 -->
+<style>
+  .sub { font-size: .74rem; color: var(--muted); margin: 6px 2px 6px; flex: none; }
+  .sub b { color: var(--accent-deep); font-weight: inherit; }
+  .wrap { flex: 1; min-height: 0; display: flex; gap: 4px; align-items: stretch; }
+  .wd { display: grid; grid-template-rows: auto repeat(7, minmax(0, 1fr)); gap: 3px; font-size: .62rem; color: var(--muted); }
+  .wd span { display: flex; align-items: center; }
+  .wd span:first-child, .mo { height: 12px; }
+  .grid { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: auto repeat(7, minmax(0, 1fr)); gap: 3px; min-width: 0; min-height: 0; }
+  .mo { font-size: .6rem; line-height: 1; color: var(--muted); white-space: nowrap; overflow: visible; height: 1em; }
+  .c { border-radius: 4px; background: var(--accent-faint); border: 1px solid var(--line); cursor: pointer; min-height: 6px; transition: transform .1s; }
+  .c:hover { transform: scale(1.2); }
+  .c.l1 { background: color-mix(in srgb, var(--accent) 30%, var(--card)); border-color: transparent; }
+  .c.l2 { background: color-mix(in srgb, var(--accent) 55%, var(--card)); border-color: transparent; }
+  .c.l3 { background: var(--accent); border-color: transparent; }
+  .c.l4 { background: var(--accent-deep); border-color: transparent; }
+  .c.today { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
+  .c.fut { visibility: hidden; }
+  .leg { flex: none; display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: .64rem; color: var(--muted); padding-top: 6px; }
+  .leg .c { width: 10px; height: 10px; cursor: default; }
+  .leg .c:hover { transform: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="sub" id="sub"></div>
+  <div class="wrap"><div class="wd" id="wd"></div><div class="grid" id="grid"></div></div>
+  <div class="leg">조금 <span class="c"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span><span class="c l4"></span> 많이 · 칸을 누르면 진해져요</div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('study garden 🌱'));
+  const W = Math.max(8, Math.min(30, +PD.param('weeks', 20)));
+  const data = () => PD.store.get('lv', {});
+  document.getElementById('wd').innerHTML = '<span></span>' + ['월', '', '수', '', '금', '', '일'].map((d) => `<span>${d}</span>`).join('');
+  function render() {
+    const lv = data(), today = PD.sod(new Date());
+    const mon = new Date(today); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7) - (W - 1) * 7);
+    let html = '', lastM = -1;
+    for (let w = 0; w < W; w++) {
+      const d0 = new Date(mon); d0.setDate(d0.getDate() + w * 7);
+      html += `<span class="mo">${d0.getMonth() !== lastM ? (d0.getMonth() + 1) + '월' : ''}</span>`; lastM = d0.getMonth();
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(d0); d.setDate(d.getDate() + i); const k = PD.ymd(d), l = lv[k] || 0;
+        html += `<span class="c l${l} ${+d === +today ? 'today' : ''} ${d > today ? 'fut' : ''}" data-k="${k}" title="${d.getMonth() + 1}/${d.getDate()}"></span>`;
+      }
+    }
+    document.getElementById('grid').innerHTML = html;
+    let streak = 0; const d = new Date(today); if (!lv[PD.ymd(d)]) d.setDate(d.getDate() - 1);
+    while (lv[PD.ymd(d)]) { streak++; d.setDate(d.getDate() - 1); }
+    const total = Object.values(lv).filter(Boolean).length;
+    document.getElementById('sub').innerHTML = `공부한 날 <b>${total}일</b> · 연속 <b>${streak}일</b> ${streak >= 3 ? '🔥' : ''}`;
+  }
+  document.getElementById('grid').onclick = (e) => { const c = e.target.closest('.c'); if (!c || c.classList.contains('fut')) return; const lv = data(); const n = ((lv[c.dataset.k] || 0) + 1) % 5; if (n) lv[c.dataset.k] = n; else delete lv[c.dataset.k]; PD.store.set('lv', lv); if (n === 4) PD.burst(e.clientX, e.clientY, 8); render(); };
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pink Diary Widgets · 위젯 만들기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --pink: #f29bb4; --deep: #c95a7c; --soft: #fde6ee; --faint: #fff6f9; --line: #f5d0dc; --ink: #4e333c; --muted: #a2838d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Gowun Dodum', sans-serif; color: var(--ink); background: var(--faint);
+    background-image: radial-gradient(circle, #f9dbe5 1.1px, transparent 1.4px); background-size: 18px 18px; }
+  header { text-align: center; padding: 34px 16px 10px; }
+  header h1 { font-family: 'Gaegu', cursive; font-size: 2.3rem; margin: 0; color: var(--deep); letter-spacing: .02em; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px; display: grid; grid-template-columns: 400px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: #fff; border: 1.5px solid var(--line); border-radius: 22px; padding: 18px; box-shadow: 0 10px 30px rgba(242,155,180,.13); }
+  .panel + .panel { margin-top: 16px; }
+  h2 { font-family: 'Gaegu', cursive; font-size: 1.35rem; margin: 0 0 10px; color: var(--deep); }
+  h2 small { font-family: 'Gowun Dodum'; font-size: .75rem; color: var(--muted); margin-left: 6px; }
+  .wgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .wbtn { border: 1.5px solid var(--line); background: var(--faint); border-radius: 14px; padding: 8px 2px 6px; cursor: pointer; font: inherit; font-size: .74rem; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: .15s; }
+  .wbtn span { font-size: 1.3rem; }
+  .wbtn:hover { border-color: var(--pink); transform: translateY(-1px); }
+  .wbtn.on { background: var(--soft); border-color: var(--pink); color: var(--deep); box-shadow: 0 3px 10px rgba(242,155,180,.25); }
+  .row { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+  .row > label:first-child, .lbl { min-width: 86px; font-size: .85rem; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .8rem; cursor: pointer; color: var(--ink); display: inline-flex; gap: 6px; align-items: center; }
+  .chip.on { background: var(--soft); border-color: var(--pink); color: var(--deep); }
+  .sw { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.06); }
+  input[type=text], input[type=number], select, textarea { font: inherit; font-size: .85rem; color: var(--ink); background: var(--faint); border: 1.5px solid var(--line); border-radius: 12px; padding: 7px 10px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--pink); }
+  input[type=text] { flex: 1; min-width: 120px; }
+  input[type=number] { width: 72px; }
+  textarea { width: 100%; min-height: 96px; line-height: 1.6; resize: vertical; }
+  input[type=color] { width: 34px; height: 30px; border: 1.5px solid var(--line); border-radius: 10px; padding: 2px; background: #fff; cursor: pointer; }
+  input[type=range] { accent-color: var(--pink); flex: 1; }
+  input[type=checkbox] { accent-color: var(--pink); width: 16px; height: 16px; }
+  .cb { display: inline-flex; align-items: center; gap: 5px; font-size: .84rem; cursor: pointer; }
+  .hint { font-size: .74rem; color: var(--muted); margin: 4px 0 0; white-space: pre-line; }
+  .field { margin: 10px 0; }
+  .field > .lbl { display: block; margin-bottom: 5px; }
+  .preview-wrap { position: sticky; top: 16px; }
+  .stage { border-radius: 18px; padding: 18px; display: flex; justify-content: center; border: 1.5px dashed var(--line); transition: background .3s; }
+  .stage.light { background: #ffffff; }
+  .stage.dark { background: #191919; }
+  .stage iframe { border: 0; width: 100%; max-width: var(--pw, 100%); height: var(--ph, 260px); background: transparent; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .url { display: flex; gap: 8px; margin-top: 14px; }
+  .url input { flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: .76rem; }
+  .btn { border: 0; background: var(--pink); color: #4a2230; font: inherit; font-size: .88rem; padding: 8px 18px; border-radius: 999px; cursor: pointer; transition: .15s; white-space: nowrap; }
+  .btn:hover { filter: brightness(1.04); transform: translateY(-1px); }
+  .btn.ghost { background: var(--soft); }
+  .steps { margin: 12px 0 0; padding-left: 20px; font-size: .84rem; line-height: 1.8; color: var(--ink); }
+  .steps code { background: var(--soft); padding: 1px 6px; border-radius: 6px; font-size: .8rem; }
+  .warn { font-size: .78rem; color: var(--deep); background: var(--soft); border-radius: 12px; padding: 8px 12px; margin-top: 10px; display: none; }
+  .cities { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .cities button { text-align: left; }
+  .toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--deep); color: #fff; padding: 9px 18px; border-radius: 999px; font-size: .86rem; opacity: 0; transition: .25s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  footer { text-align: center; color: var(--muted); font-size: .76rem; padding: 10px 0 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>♡ Pink Diary Widgets ♡</h1>
+  <p>위젯을 고르고 꾸민 다음, 링크를 복사해서 노션에 <b>/embed</b>로 붙여 주세요</p>
+</header>
+<main>
+  <div>
+    <section class="panel">
+      <h2>① 위젯 고르기</h2>
+      <div class="wgrid" id="wgrid"></div>
+    </section>
+    <section class="panel">
+      <h2>② 꾸미기 <small>모든 위젯 공통</small></h2>
+      <div class="row"><label>색감</label><div class="chips" id="themes"></div></div>
+      <div class="row"><label>직접 고르기</label><input type="color" id="accent" value="#f29bb4"><label class="cb"><input type="checkbox" id="useAccent"> 이 색 쓰기</label></div>
+      <div class="row"><label>모드</label><div class="chips" id="modes"></div></div>
+      <div class="row"><label>폰트</label><select id="font"></select></div>
+      <div class="row"><label>배경</label>
+        <label class="cb"><input type="checkbox" id="card" checked> 다이어리 카드</label>
+        <label class="cb"><input type="checkbox" id="tape" checked> 마스킹테이프</label>
+        <label class="cb"><input type="checkbox" id="deco" checked> 낙서 장식</label>
+      </div>
+      <p class="hint" style="margin-top:-4px">카드를 끄면 완전 투명 배경이 돼요. 노션 페이지 배경 위에 글자만 떠 있는 느낌!</p>
+      <div class="row"><label>둥글기</label><input type="range" id="radius" min="0" max="32" value="18"><span id="radiusV" style="font-size:.8rem;width:34px">18px</span></div>
+      <div class="row"><label>제목</label><input type="text" id="title" placeholder="비우면 기본 제목"><label class="cb"><input type="checkbox" id="noTitle"> 숨기기</label></div>
+    </section>
+    <section class="panel">
+      <h2>③ 위젯 설정 <small id="wname"></small></h2>
+      <div id="opts"></div>
+      <div class="field"><span class="lbl">저장 공간 이름 (선택)</span><input type="text" id="sid" placeholder="예: paper, lab"><p class="hint">같은 위젯을 여러 페이지에 붙이면서 기록을 따로 관리하고 싶을 때 서로 다른 이름을 적어 주세요.</p></div>
+    </section>
+  </div>
+  <div class="preview-wrap">
+    <section class="panel">
+      <h2>미리보기</h2>
+      <div class="bar">
+        <div class="chips" id="bgs"></div>
+        <span style="flex:1"></span>
+        <div class="chips" id="sizes"></div>
+      </div>
+      <div class="stage light" id="stage"><iframe id="frame" title="위젯 미리보기"></iframe></div>
+      <div class="url"><input type="text" id="url" readonly><button class="btn" id="copy">링크 복사</button></div>
+      <div class="warn" id="warn">지금은 내 컴퓨터에서 파일을 연 상태라 링크가 <b>file://</b>로 시작해요. 노션에 붙이려면 이 폴더를 먼저 Netlify나 GitHub Pages에 올려 주세요 (README 참고).</div>
+      <ol class="steps">
+        <li>노션 페이지에서 <code>/embed</code> 입력 → <b>임베드</b> 선택</li>
+        <li>복사한 링크 붙여넣기 → <b>링크 임베드</b></li>
+        <li>블록 모서리를 끌어서 크기 조절 (추천 높이 <b id="rec"></b>)</li>
+        <li>체크 기록·편집 내용은 <b>지금 쓰는 기기와 브라우저</b>에 저장돼요</li>
+      </ol>
+    </section>
+  </div>
+</main>
+<footer>Pink Diary Widgets · 날씨 데이터 Open-Meteo · 폰트 Google Fonts</footer>
+<div class="toast" id="toast">복사했어요 ♡</div>
+<script>
+const WIDGETS = [
+  { id: 'clock', name: '시계', e: '⏰', h: 220, opts: [
+    { k: 'style', t: 'select', label: '모양', o: [['digital', '디지털'], ['analog', '아날로그']], d: 'digital' },
+    { k: 'h12', t: 'check', label: '12시간제 (AM/PM)', d: false },
+    { k: 'sec', t: 'check', label: '초 표시', d: true },
+    { k: 'greet', t: 'check', label: '시간대별 인사말', d: true } ] },
+  { id: 'dday', name: 'D-day', e: '🎯', h: 260, opts: [
+    { k: 'events', t: 'lines', label: 'D-day 목록', ph: '학위논문 제출 2027-06-30\n2학기 시작 🌸 2027-03-02', hint: '한 줄에 하나씩: 이름 YYYY-MM-DD · 가장 가까운 일정이 크게 보여요' },
+    { k: 'past', t: 'check', label: '지난 일정도 표시 (D+)', d: true } ] },
+  { id: 'calendar', name: '달력', e: '📅', h: 320, opts: [
+    { k: 'start', t: 'select', label: '한 주 시작', o: [['sun', '일요일'], ['mon', '월요일']], d: 'sun' },
+    { k: 'marks', t: 'lines', label: '표시할 날짜', ph: '2027-03-02 개강\n05-15 스승의 날', hint: 'YYYY-MM-DD 이름 → 그날만 · MM-DD 이름 → 매년 반복' },
+    { k: 'list', t: 'check', label: '달력 아래 이달의 일정 목록', d: true } ] },
+  { id: 'weather', name: '날씨', e: '⛅', h: 260, opts: [
+    { k: 'city', t: 'city', label: '지역' },
+    { k: 'days', t: 'select', label: '예보 일수', o: [['0', '안 보기'], ['3', '3일'], ['4', '4일'], ['5', '5일'], ['6', '6일']], d: '4' },
+    { k: 'unit', t: 'select', label: '단위', o: [['c', '섭씨 °C'], ['f', '화씨 °F']], d: 'c' } ] },
+  { id: 'habit', name: '습관', e: '💗', h: 280, opts: [
+    { k: 'habits', t: 'lines', label: '습관 목록', ph: '논문 1편 읽기 📄\n운동 30분 🏃‍♀️', hint: '한 줄에 하나씩 · 하트를 눌러 체크해요' } ] },
+  { id: 'progress', name: '진행률', e: '📊', h: 300, opts: [
+    { k: 'show', t: 'multi', label: '보여줄 막대', o: [['day', '오늘'], ['week', '이번 주'], ['month', '이번 달'], ['year', '올해'], ['sem', '학기'], ['goals', '나의 목표']], d: 'day,month,sem,goals' },
+    { k: 'sem', t: 'text', label: '학기 기간', ph: '2027-03-02~2027-06-19', hint: '비우면 한국 대학 학기(3/2~6/21, 9/1~12/20)로 자동 계산' },
+    { k: 'semname', t: 'text', label: '학기 이름', ph: '2학기' },
+    { k: 'goals', t: 'lines', label: '나의 목표', ph: '이번 학기 논문 읽기 0/50\n개념 노트 0/40', hint: '이름 현재/목표 · 위젯에서 +/− 버튼으로 바로 올릴 수 있어요' } ] },
+  { id: 'pomodoro', name: '포모도로', e: '🍅', h: 300, opts: [
+    { k: 'focus', t: 'num', label: '집중 (분)', d: 25 }, { k: 'short', t: 'num', label: '짧은 휴식 (분)', d: 5 },
+    { k: 'long', t: 'num', label: '긴 휴식 (분)', d: 15 }, { k: 'rounds', t: 'num', label: '긴 휴식까지 횟수', d: 4 },
+    { k: 'sound', t: 'check', label: '끝나면 알림음', d: true }, { k: 'auto', t: 'check', label: '다음 단계 자동 시작', d: false } ] },
+  { id: 'quote', name: '명언', e: '📜', h: 220, opts: [
+    { k: 'lang', t: 'select', label: '언어', o: [['both', '원문 + 한국어'], ['ko', '한국어만'], ['en', '원문만']], d: 'both' },
+    { k: 'quotes', t: 'lines', label: '나만의 명언 (선택)', ph: '천천히, 그러나 멈추지 않고 — 나', hint: '문장 — 저자 · 적으면 이 목록만 사용해요' } ] },
+  { id: 'cheer', name: '응원', e: '📣', h: 220, opts: [
+    { k: 'name', t: 'text', label: '받는 사람', ph: '예: 지은' },
+    { k: 'every', t: 'num', label: '자동 변경 (분, 0=끔)', d: 0 },
+    { k: 'msgs', t: 'lines', label: '나만의 응원 문구 (선택)', ph: '오늘도 한 걸음!', hint: '적으면 이 문구들만 사용해요' } ] },
+  { id: 'random', name: '뽑기', e: '🎡', h: 300, opts: [
+    { k: 'items', t: 'lines', label: '뽑기 항목', ph: '논문 1편 정독\n코드 재현 30분\n산책 & 커피', hint: '한 줄에 하나씩 (2~12개)' } ] },
+  { id: 'todo', name: 'Top 3', e: '✅', h: 250, opts: [
+    { k: 'n', t: 'num', label: '칸 수 (1~6)', d: 3 } ] },
+  { id: 'reading', name: '읽는 논문', e: '📖', h: 310, opts: [
+    { k: 'paper', t: 'lines', label: '지금 읽는 논문', ph: '논문 제목\nICML 2021\nhttps://arxiv.org/abs/...', hint: '1줄 제목 · 2줄 학회 연도 · 3줄 링크 (위젯에서 연필 버튼으로도 바꿀 수 있어요)' } ] },
+  { id: 'flashcard', name: '수식 카드', e: '🧮', h: 300, opts: [
+    { k: 'decks', t: 'multi', label: '덱', o: [['it', '정보이론'], ['rl', '표현학습'], ['mm', '멀티모달'], ['torch', 'PyTorch']], d: 'it,rl,mm,torch' } ] },
+  { id: 'heatmap', name: '공부 잔디', e: '🌱', h: 240, opts: [
+    { k: 'weeks', t: 'num', label: '보여줄 주 수', d: 20 } ] },
+  { id: 'studytime', name: '공부 시간', e: '⏳', h: 260, opts: [
+    { k: 'goal', t: 'num', label: '주간 목표 (시간)', d: 20 } ] },
+  { id: 'pytorch', name: 'PyTorch', e: '🔥', h: 380, opts: [
+    { k: 'steps', t: 'lines', label: '단계 (비우면 기본 22단계)', ph: '# 1. 텐서\n텐서 만들기\n...', hint: '"# 제목"은 묶음 제목' } ] },
+  { id: 'memo', name: '메모', e: '📝', h: 260, opts: [
+    { k: 'tabs', t: 'lines', label: '탭 이름', ph: '💡 아이디어\n❓ 질문\n📌 메모' } ] },
+  { id: 'links', name: '바로가기', e: '🔗', h: 220, opts: [
+    { k: 'links', t: 'lines', label: '링크 (비우면 기본 연구 링크)', ph: '📰 arXiv https://arxiv.org', hint: '(이모지) 이름 https://주소' } ] },
+];
+const THEMES = [['strawberry', '딸기우유', '#f29bb4'], ['sakura', '벚꽃', '#f4b2c5'], ['rose', '로즈', '#d9819a'], ['peach', '피치', '#f3a491'], ['lilac', '라일락', '#d4a0d0']];
+const FONTS = [['gowun', '고운돋움 (기본)'], ['gaegu', '개구 · 손글씨'], ['himelody', '하이멜로디 · 손글씨'], ['nanumpen', '나눔펜 · 손글씨'], ['poorstory', '푸어스토리'], ['jua', '주아 · 동글'], ['dongle', '동글'], ['batang', '고운바탕 · 명조'], ['noto', '노토 산스']];
+const S = { w: 'clock', theme: 'strawberry', mode: 'auto', vals: {}, bg: 'light', size: 'full' };
+const $ = (id) => document.getElementById(id);
+
+function chips(el, items, cur, on) {
+  el.innerHTML = items.map(([v, l, c]) => `<button class="chip ${v === cur ? 'on' : ''}" data-v="${v}">${c ? `<i class="sw" style="background:${c}"></i>` : ''}${l}</button>`).join('');
+  el.onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; on(b.dataset.v); el.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b)); };
+}
+$('wgrid').innerHTML = WIDGETS.map((w) => `<button class="wbtn ${w.id === S.w ? 'on' : ''}" data-w="${w.id}"><span>${w.e}</span>${w.name}</button>`).join('');
+$('wgrid').onclick = (e) => { const b = e.target.closest('.wbtn'); if (!b) return; S.w = b.dataset.w; document.querySelectorAll('.wbtn').forEach((x) => x.classList.toggle('on', x === b)); renderOpts(); update(); };
+chips($('themes'), THEMES, S.theme, (v) => { S.theme = v; $('useAccent').checked = false; update(); });
+chips($('modes'), [['auto', '자동 (기기 설정)'], ['light', '라이트'], ['dark', '다크']], S.mode, (v) => { S.mode = v; if (v !== 'auto') { S.bg = v; chips($('bgs'), BGS, S.bg, setBg); setBg(v); } update(); });
+const BGS = [['light', '☀ 밝은 노션'], ['dark', '🌙 어두운 노션']];
+const setBg = (v) => { S.bg = v; $('stage').className = 'stage ' + v; };
+chips($('bgs'), BGS, S.bg, setBg);
+chips($('sizes'), [['full', '넓게'], ['half', '2단'], ['third', '3단']], S.size, (v) => { S.size = v; update(); });
+$('font').innerHTML = FONTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+
+function renderOpts() {
+  const w = WIDGETS.find((x) => x.id === S.w);
+  $('wname').textContent = w.e + ' ' + w.name;
+  const v = (S.vals[w.id] = S.vals[w.id] || {});
+  let html = '';
+  w.opts.forEach((o) => {
+    const cur = v[o.k] !== undefined ? v[o.k] : o.d;
+    if (o.t === 'check') html += `<div class="row"><label class="cb"><input type="checkbox" data-k="${o.k}" ${cur ? 'checked' : ''}> ${o.label}</label></div>`;
+    else if (o.t === 'select') html += `<div class="row"><label>${o.label}</label><select data-k="${o.k}">${o.o.map(([a, b]) => `<option value="${a}" ${a === cur ? 'selected' : ''}>${b}</option>`).join('')}</select></div>`;
+    else if (o.t === 'num') html += `<div class="row"><label>${o.label}</label><input type="number" min="0" data-k="${o.k}" value="${cur}"></div>`;
+    else if (o.t === 'text') html += `<div class="field"><span class="lbl">${o.label}</span><input type="text" style="width:100%" data-k="${o.k}" placeholder="${o.ph || ''}" value="${cur || ''}">${o.hint ? `<p class="hint">${o.hint}</p>` : ''}</div>`;
+    else if (o.t === 'lines') html += `<div class="field"><span class="lbl">${o.label}</span><textarea data-k="${o.k}" placeholder="${o.ph || ''}">${cur || ''}</textarea>${o.hint ? `<p class="hint">${o.hint}</p>` : ''}</div>`;
+    else if (o.t === 'multi') { const set = (cur || '').split(','); html += `<div class="field"><span class="lbl">${o.label}</span><div class="chips">${o.o.map(([a, b]) => `<label class="cb chip"><input type="checkbox" data-multi="${o.k}" value="${a}" ${set.includes(a) ? 'checked' : ''}> ${b}</label>`).join('')}</div></div>`; }
+    else if (o.t === 'city') html += `<div class="field"><span class="lbl">${o.label} <span id="cityNow" style="color:var(--deep)">· ${v.city || '서울'}</span></span><div class="row" style="margin:0"><input type="text" id="cityQ" placeholder="도시 이름 (예: 대전, 부산, Boston)"><button class="btn ghost" id="citySearch">검색</button></div><div class="cities" id="cities"></div></div>`;
+  });
+  $('opts').innerHTML = html;
+  $('opts').querySelectorAll('[data-k]').forEach((el) => el.addEventListener('input', () => { v[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; update(); }));
+  $('opts').querySelectorAll('[data-multi]').forEach((el) => el.addEventListener('change', () => {
+    v[el.dataset.multi] = [...$('opts').querySelectorAll(`[data-multi="${el.dataset.multi}"]:checked`)].map((x) => x.value).join(','); update();
+  }));
+  if ($('citySearch')) {
+    const go = async () => {
+      const q = $('cityQ').value.trim(); if (!q) return;
+      $('cities').innerHTML = '<span class="hint">찾는 중…</span>';
+      try {
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ko&format=json`);
+        const j = await r.json();
+        if (!j.results) { $('cities').innerHTML = '<span class="hint">결과가 없어요 🥲</span>'; return; }
+        $('cities').innerHTML = j.results.map((c, i) => `<button class="chip" data-i="${i}">${c.name} · ${[c.admin1, c.country].filter(Boolean).join(', ')}</button>`).join('');
+        $('cities').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const c = j.results[+b.dataset.i];
+          v.city = c.name; v.lat = c.latitude.toFixed(4); v.lon = c.longitude.toFixed(4); $('cityNow').textContent = '· ' + c.name; $('cities').innerHTML = ''; update(); };
+      } catch (e) { $('cities').innerHTML = '<span class="hint">검색에 실패했어요</span>'; }
+    };
+    $('citySearch').onclick = go;
+    $('cityQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  }
+}
+
+function buildQuery() {
+  const p = new URLSearchParams();
+  if ($('useAccent').checked) p.set('accent', $('accent').value.replace('#', ''));
+  else if (S.theme !== 'strawberry') p.set('theme', S.theme);
+  if (S.mode !== 'auto') p.set('mode', S.mode);
+  if ($('font').value !== 'gowun') p.set('font', $('font').value);
+  if (!$('card').checked) p.set('card', '0');
+  if (!$('tape').checked) p.set('tape', '0');
+  if (!$('deco').checked) p.set('deco', '0');
+  if (+$('radius').value !== 18) p.set('radius', $('radius').value);
+  if ($('noTitle').checked) p.set('title', '');
+  else if ($('title').value.trim()) p.set('title', $('title').value.trim());
+  const w = WIDGETS.find((x) => x.id === S.w), v = S.vals[w.id] || {};
+  w.opts.forEach((o) => {
+    const val = v[o.k];
+    if (o.t === 'city') { if (v.lat) { p.set('city', v.city); p.set('lat', v.lat); p.set('lon', v.lon); } return; }
+    if (val === undefined) return;
+    if (o.t === 'check') { if (!!val !== !!o.d) p.set(o.k, val ? '1' : '0'); }
+    else if (o.t === 'lines') { const l = String(val).split('\n').map((s) => s.replace(/\|/g, '/').trim()).filter(Boolean); if (l.length) p.set(o.k, l.join('|')); }
+    else if (String(val).trim() !== '' && String(val) !== String(o.d)) p.set(o.k, String(val).trim());
+  });
+  if ($('sid').value.trim()) p.set('id', $('sid').value.trim());
+  const qs = p.toString().replace(/\+/g, '%20');
+  return `${w.id}.html${qs ? '?' + qs : ''}`;
+}
+let tmr;
+function update() {
+  const rel = buildQuery();
+  const w = WIDGETS.find((x) => x.id === S.w);
+  $('url').value = new URL(rel, location.href).href;
+  $('rec').textContent = w.h + 'px 안팎';
+  const stage = $('stage');
+  stage.style.setProperty('--ph', w.h + 'px');
+  stage.style.setProperty('--pw', S.size === 'full' ? '100%' : S.size === 'half' ? '340px' : '230px');
+  $('radiusV').textContent = $('radius').value + 'px';
+  $('warn').style.display = location.protocol === 'file:' ? 'block' : 'none';
+  clearTimeout(tmr);
+  tmr = setTimeout(() => { $('frame').src = rel; }, 180);
+}
+['accent', 'useAccent', 'font', 'card', 'tape', 'deco', 'radius', 'title', 'noTitle', 'sid'].forEach((id) => $(id).addEventListener('input', update));
+$('accent').addEventListener('input', () => { $('useAccent').checked = true; document.querySelectorAll('#themes .chip').forEach((x) => x.classList.remove('on')); update(); });
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('url').value); } catch (e) { $('url').select(); document.execCommand('copy'); }
+  $('toast').classList.add('show'); setTimeout(() => $('toast').classList.remove('show'), 1400);
+};
+renderOpts(); update();
+</script>
+</body>
+</html>

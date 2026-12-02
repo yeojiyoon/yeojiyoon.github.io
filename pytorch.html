@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyTorch 진도 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css"><script src="assets/common.js"></script>
+<!-- params: steps=단계|단계  (단계 앞에 "# "을 붙이면 묶음 제목) -->
+<style>
+  .head { flex: none; margin: 6px 2px 6px; }
+  .card:has(.edit-btn) .head { padding-right: 24px; }
+  .row1 { display: flex; align-items: baseline; gap: 8px; font-size: .76rem; color: var(--muted); }
+  .row1 b { color: var(--accent-deep); font-size: 1.05rem; font-weight: inherit; }
+  .bar { height: 10px; border-radius: 99px; background: var(--accent-faint); border: 1.5px solid var(--line); margin-top: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--accent) 0 7px, color-mix(in srgb, var(--accent) 80%, white) 7px 14px); transition: width .4s; }
+  .next { margin-top: 6px; font-size: .78rem; padding: 4px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); }
+  .next b { color: var(--accent-deep); font-weight: inherit; }
+  .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding-right: 2px; }
+  .grp { font-size: .7rem; color: var(--accent-deep); margin: 6px 0 2px; letter-spacing: .03em; display: flex; gap: 6px; align-items: center; }
+  .grp::after { content: ''; flex: 1; border-top: 1.5px dashed var(--line); }
+  .st { display: flex; align-items: center; gap: 8px; font-size: .84rem; padding: 3px 4px; border-radius: 8px; cursor: pointer; }
+  .st:hover { background: var(--accent-faint); }
+  .box { width: 17px; height: 17px; border-radius: 5px; border: 1.8px solid var(--line); flex: none; display: flex; align-items: center; justify-content: center; transition: .2s; }
+  .st.on .box { background: var(--accent); border-color: var(--accent); }
+  .st.on .box::after { content: ''; width: 5px; height: 9px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
+  .st.on .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--accent); }
+  .st.cur .t { color: var(--accent-deep); }
+  .n { font-size: .66rem; color: var(--muted); width: 1.6em; flex: none; text-align: right; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="head"><div class="row1"><b class="num" id="pct"></b><span id="cnt"></span></div><div class="bar"><i id="bar"></i></div><div class="next" id="next"></div></div>
+  <div class="list scroll" id="list"></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('PyTorch 🔥 from zero'));
+  const DEF = PD.list('steps', [
+    '# 1. 텐서와 친해지기',
+    '텐서 만들기 · shape · dtype · device', '인덱싱 · 슬라이싱 · 브로드캐스팅', 'view · reshape · permute · unsqueeze', '행렬곱 @ 과 einsum 맛보기',
+    '# 2. 자동 미분',
+    'requires_grad와 backward()', '경사하강법 직접 구현 (선형회귀)',
+    '# 3. 학습 루프',
+    'nn.Module로 모델 만들기', '손실함수 · optimizer 고르기', '학습 루프: zero_grad → forward → backward → step', 'Dataset · DataLoader 만들기', 'MNIST MLP 학습 + 정확도 측정', 'GPU 사용 · 모델 저장/불러오기',
+    '# 4. 모델 더 알아보기',
+    'CNN으로 CIFAR-10 분류', '학습 곡선 그리기 · 로깅', '과적합 다루기: 증강 · 드롭아웃 · weight decay', 'torchvision 사전학습 모델 써 보기',
+    '# 5. 내 연구로 가는 구현',
+    'VAE 구현 (ELBO · 재매개화)', 'SimCLR 미니 구현 (InfoNCE)', 'Linear probing으로 표현 평가', 'MINE로 상호정보량 추정', 'CLIP 미니: 이미지-텍스트 대조학습', '정렬·균일성 · 모달리티 간극 측정',
+  ]);
+  const steps = () => PD.store.get('steps', null) || DEF;
+  const done = () => PD.store.get('done', {});
+  function render() {
+    const s = steps(), d = done();
+    const items = s.filter((x) => !x.startsWith('#'));
+    const n = items.filter((x) => d[x]).length;
+    const cur = items.find((x) => !d[x]);
+    document.getElementById('pct').textContent = (items.length ? Math.round(n / items.length * 100) : 0) + '%';
+    document.getElementById('cnt').textContent = `${n} / ${items.length} 단계`;
+    document.getElementById('bar').style.width = (items.length ? n / items.length * 100 : 0) + '%';
+    document.getElementById('next').innerHTML = cur ? `다음 할 일 → <b>${PD.esc(cur)}</b>` : '전부 완료! 이제 진짜 연구 코드로 🎓';
+    let i = 0;
+    document.getElementById('list').innerHTML = s.map((x) => x.startsWith('#') ? `<div class="grp">${PD.esc(x.replace(/^#\s*/, ''))}</div>` :
+      `<div class="st ${d[x] ? 'on' : ''} ${x === cur ? 'cur' : ''}" data-k="${PD.esc(x)}"><span class="n num">${++i}</span><span class="box"></span><span class="t">${PD.esc(x)}</span></div>`).join('');
+  }
+  document.getElementById('list').onclick = (e) => { const r = e.target.closest('.st'); if (!r) return; const d = done(), k = r.dataset.k; if (d[k]) delete d[k]; else { d[k] = PD.ymd(new Date()); PD.burst(e.clientX, e.clientY, 8); } PD.store.set('done', d); render(); };
+  PD.addEditButton(() => PD.editor({
+    title: '단계 편집', hint: '한 줄에 한 단계. "# 제목"은 묶음 제목이에요. 이름이 같으면 체크가 유지돼요.',
+    value: steps().join('\n'), onSave: (l) => { PD.store.set('steps', l); render(); }, onReset: () => { PD.store.del('steps'); render(); },
+  }));
+  render();
+})();
+</script>
+</body>
+</html>
