@@ -13,6 +13,7 @@
  *   edit    1 | 0     (연필 버튼으로 내용 편집 허용)
  *   skin    diary | mac  (mac = Apple 웹페이지 스타일 · theme: pink | mono | sky | mint | lavender | peach)
  *   dots    1 | 0     (mac 스킨의 신호등 버튼)
+ *   bar     1 | 0     (mac 스킨의 주소창 줄 · 0이면 탭만)
  *   id      저장 공간 이름 — 같은 위젯을 여러 페이지에 다른 데이터로 쓰고 싶을 때
  */
 (function () {
@@ -138,8 +139,15 @@
       '--accent-faint': mono ? (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.035)') : tint(dark ? 0.1 : 0.065),
       '--accent-2': mono ? '#8e8e93' : tint(0.55),
       '--on-accent': mono && dark ? '#1d1d1f' : '#ffffff',
-      '--card': dark ? 'rgba(30,30,32,.82)' : 'rgba(255,255,255,.8)',
-      '--card-solid': dark ? '#1c1c1e' : '#ffffff',
+      '--card': dark ? '#232325' : '#f6f6f6',
+      '--card-solid': dark ? '#232325' : '#f6f6f6',
+      '--page': dark ? '#232325' : '#f6f6f6',
+      '--strip': dark ? '#19191b' : 'linear-gradient(#e4e4e4, #d9d9d9)',
+      '--bar': dark ? '#303032' : '#f6f6f6',
+      '--ghost': dark ? '#262628' : '#e9e9e9',
+      '--addr': dark ? '#1c1c1e' : '#ffffff',
+      '--win-edge': dark ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.17)',
+      '--win-shadow': dark ? '0 18px 40px rgba(0,0,0,.6)' : '0 16px 36px rgba(0,0,0,.22), 0 2px 6px rgba(0,0,0,.08)',
       '--line': dark ? 'rgba(255,255,255,.11)' : 'rgba(0,0,0,.09)',
       '--dot': dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.05)',
       '--fill': dark ? 'rgba(118,118,128,.26)' : 'rgba(118,118,128,.12)',
@@ -200,6 +208,7 @@
   root.style.setProperty('--fs', font.s);
   if (font.pixel) root.classList.add('font-pixel');
   if (!PD.flag('dots', true)) root.classList.add('nodots');
+  if (!PD.flag('bar', true)) root.classList.add('nobar');
 
   /* ---------- layout flags ---------- */
   if (!PD.flag('card', true)) root.classList.add('nocard');
@@ -276,6 +285,7 @@
     if (!text) { el.style.display = 'none'; return; }
     el.innerHTML = `<span class="label-heart">${PD.icon.heart}</span><span></span>`;
     el.lastChild.textContent = PD.skin === 'mac' ? String(text).replace(/\s*[♡♥]\s*/g, ' ').trim() : text;
+    if (PD.skin === 'mac') { PD._tabTitle = el.lastChild.textContent; const t = document.querySelector('.mc-tab .tt'); if (t) t.textContent = PD._tabTitle; }
   };
 
   PD.addEditButton = (onClick, tip = '편집') => {
@@ -318,9 +328,38 @@
     <path d="M44 9c-1.6-3.2-6.4-2.4-6 1.4.3 3 6 6.2 6 6.2s5.7-3.2 6-6.2c.4-3.8-4.4-4.6-6-1.4z" fill="currentColor" fill-opacity=".35"/>
     <path d="M18 22l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/><path d="M54 27l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>
     <circle cx="31" cy="31" r="1.2" fill="currentColor"/></svg>`;
+  /* ---------- Mac skin: 브라우저 창 (탭 + 주소창) ---------- */
+  const MC_NAMES = { clock: ['⏰', '시계'], dday: ['🎯', 'D-day'], calendar: ['📅', '달력'], weather: ['⛅', '날씨'], habit: ['✅', '습관 트래커'], progress: ['📊', '진행률'],
+    pomodoro: ['🍅', '포모도로'], quote: ['📜', '오늘의 명언'], cheer: ['📣', '응원'], random: ['🎡', '뽑기'], todo: ['✅', 'Top 3'], memo: ['📝', '메모'], flashcard: ['🧮', '수식 카드'],
+    heatmap: ['🌱', '공부 잔디'], studytime: ['⏳', '공부 시간'], pytorch: ['🔥', 'PyTorch'], links: ['🔗', '바로가기'], reading: ['📖', '읽는 논문'], checklist: ['☑️', '체크리스트'],
+    abstract: ['🌅', 'Abstract'], venues: ['🎪', '학회 마감'] };
+  const IC = {
+    back: '<svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    fwd: '<svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    reload: '<svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    page: '<svg viewBox="0 0 16 16"><path d="M4 1.5h5l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    star: '<svg viewBox="0 0 16 16"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>',
+    menu: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  };
+  function buildChrome(card) {
+    const [fav, nm] = MC_NAMES[widgetName] || ['🍎', widgetName];
+    const title = PD._tabTitle || nm;
+    const c = document.createElement('div');
+    c.className = 'mac-chrome';
+    c.innerHTML = `<div class="mc-strip"><span class="mc-lights"><i></i><i></i><i></i></span>
+      <div class="mc-tab"><span class="fav">${fav}</span><span class="tt"></span><span class="x">×</span></div><div class="mc-tab ghost"></div></div>
+      <div class="mc-tool"><span class="mc-ic">${IC.back}</span><span class="mc-ic dim">${IC.fwd}</span><span class="mc-ic">${IC.reload}</span>
+      <div class="mc-addr"><span class="mc-ic">${IC.page}</span><span class="u"></span></div><span class="mc-ic">${IC.star}</span><span class="mc-ic">${IC.menu}</span></div>`;
+    c.querySelector('.tt').textContent = title;
+    c.querySelector('.u').textContent = `pinkdiary.app/${widgetName}`;
+    card.prepend(c);
+    const lab = card.querySelector('.label'); if (lab) lab.classList.add('mc-hide');
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     const card = document.querySelector('.card');
     if (!card) return;
+    if (SKIN === 'mac') { buildChrome(card); return; }
     const tape = document.createElement('span');
     tape.className = 'tape';
     tape.style.transform = `translateX(-50%) rotate(${(PD.hash(widgetName) % 7) - 3}deg)`;

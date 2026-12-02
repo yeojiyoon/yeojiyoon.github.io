@@ -201,7 +201,7 @@ const drawThemes = () => chips($('themes'), themeList(), S.theme, (v) => { S.the
 drawThemes();
 chips($('skins'), [['diary', '🌸 핑크 다이어리'], ['mac', '🍎 Mac (Apple 스타일)']], S.skin, (v) => {
   S.skin = v; S.theme = v === 'mac' ? 'pink' : 'strawberry'; drawThemes();
-  $('font').value = v === 'mac' ? 'pretendard' : 'gowun'; $('radius').value = v === 'mac' ? 22 : 18; $('radiusV').textContent = $('radius').value + 'px'; update();
+  $('font').value = v === 'mac' ? 'pretendard' : 'gowun'; $('radius').value = v === 'mac' ? 10 : 18; $('radiusV').textContent = $('radius').value + 'px'; update();
 });
 chips($('modes'), [['auto', '자동 (기기 설정)'], ['light', '라이트'], ['dark', '다크']], S.mode, (v) => { S.mode = v; if (v !== 'auto') { S.bg = v; chips($('bgs'), BGS, S.bg, setBg); setBg(v); } update(); });
 const BGS = [['light', '☀ 밝은 노션'], ['dark', '🌙 어두운 노션']];
@@ -210,7 +210,7 @@ chips($('bgs'), BGS, S.bg, setBg);
 chips($('sizes'), [['full', '넓게'], ['half', '2단'], ['third', '3단']], S.size, (v) => { S.size = v; update(); });
 $('font').innerHTML = `<optgroup label="🍎 Apple · 👾 도트">${MAC_FONTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</optgroup><optgroup label="🌸 다이어리">${FONTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</optgroup>`;
 $('font').value = S.skin === 'mac' ? 'pretendard' : 'gowun';
-if (S.skin === 'mac') { $('radius').value = 22; $('radiusV').textContent = '22px'; }
+if (S.skin === 'mac') { $('radius').value = 10; $('radiusV').textContent = '10px'; }
 
 function renderOpts() {
   const w = WIDGETS.find((x) => x.id === S.w);
@@ -260,7 +260,7 @@ function buildQuery() {
   if (!$('card').checked) p.set('card', '0');
   if (!$('tape').checked) p.set('tape', '0');
   if (!$('deco').checked) p.set('deco', '0');
-  if (+$('radius').value !== (S.skin === 'mac' ? 22 : 18)) p.set('radius', $('radius').value);
+  if (+$('radius').value !== (S.skin === 'mac' ? 10 : 18)) p.set('radius', $('radius').value);
   if ($('noTitle').checked) p.set('title', '');
   else if ($('title').value.trim()) p.set('title', $('title').value.trim());
   const w = WIDGETS.find((x) => x.id === S.w), v = S.vals[w.id] || {};
