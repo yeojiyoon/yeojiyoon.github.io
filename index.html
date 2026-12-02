@@ -155,6 +155,9 @@ const WIDGETS = [
     { k: 'msgs', t: 'lines', label: '나만의 응원 문구 (선택)', ph: '오늘도 한 걸음!', hint: '적으면 이 문구들만 사용해요' } ] },
   { id: 'random', name: '뽑기', e: '🎡', h: 300, opts: [
     { k: 'items', t: 'lines', label: '뽑기 항목', ph: '논문 1편 정독\n코드 재현 30분\n산책 & 커피', hint: '한 줄에 하나씩 (2~12개)' } ] },
+  { id: 'abstract', name: 'Abstract', e: '🌅', h: 420, opts: [
+    { k: 'start', t: 'text', label: '1일차 날짜', ph: '2026-12-03', hint: '30일 일정이 이 날짜부터 시작돼요' },
+    { k: 'min', t: 'num', label: '하루 시간 (분)', d: 25 } ] },
   { id: 'checklist', name: '체크리스트', e: '☑️', h: 320, opts: [
     { k: 'daily', t: 'lines', label: '매일 반복 항목', ph: '물 한 잔 마시기\n연구 일지 쓰기', hint: '날마다 자동으로 들어가요. 그날만 할 일은 위젯에서 바로 추가해요' } ] },
   { id: 'todo', name: 'Top 3', e: '✅', h: 250, opts: [
@@ -162,7 +165,7 @@ const WIDGETS = [
   { id: 'reading', name: '읽는 논문', e: '📖', h: 310, opts: [
     { k: 'paper', t: 'lines', label: '지금 읽는 논문', ph: '논문 제목\nICML 2021\nhttps://arxiv.org/abs/...', hint: '1줄 제목 · 2줄 학회 연도 · 3줄 링크 (위젯에서 연필 버튼으로도 바꿀 수 있어요)' } ] },
   { id: 'flashcard', name: '수식 카드', e: '🧮', h: 300, opts: [
-    { k: 'decks', t: 'multi', label: '덱', o: [['it', '정보이론'], ['rl', '표현학습'], ['mm', '멀티모달'], ['torch', 'PyTorch']], d: 'it,rl,mm,torch' } ] },
+    { k: 'decks', t: 'multi', label: '덱', o: [['it', '정보이론'], ['rl', '표현학습'], ['mm', '멀티모달'], ['en', '논문 영어'], ['torch', 'PyTorch']], d: 'it,rl,mm,en,torch' } ] },
   { id: 'heatmap', name: '공부 잔디', e: '🌱', h: 240, opts: [
     { k: 'weeks', t: 'num', label: '보여줄 주 수', d: 20 } ] },
   { id: 'studytime', name: '공부 시간', e: '⏳', h: 260, opts: [

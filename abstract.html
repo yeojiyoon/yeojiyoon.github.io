@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아침 Abstract 독파 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css"><script src="assets/common.js"></script>
+<!-- params: start=2026-12-03 (1일차 날짜)  min=25 (총 시간, 단계 비율 유지)  sound=1 -->
+<style>
+  .top { display: flex; align-items: center; gap: 6px; flex: none; margin-top: 6px; }
+  .card:has(.edit-btn) .top { padding-right: 28px; }
+  .day { font-size: .8rem; color: var(--accent-deep); background: var(--accent-soft); border-radius: 99px; padding: 1px 10px; white-space: nowrap; }
+  .wk { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .top .icon-btn { width: 26px; height: 26px; }
+  .paper { flex: none; margin: 8px 2px 4px; }
+  .pt { font-size: 1.12rem; line-height: 1.3; color: var(--ink); word-break: keep-all; }
+  .pm { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+  .pm a { color: var(--accent-deep); text-decoration: none; }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+  .tags span { font-size: .74rem; padding: 1px 8px; border-radius: 99px; background: var(--accent-faint); border: 1px solid var(--line); color: var(--ink); }
+  .goal { font-size: .8rem; color: var(--ink); margin-top: 6px; padding: 5px 9px; border-left: 3px solid var(--accent); background: var(--accent-faint); border-radius: 0 8px 8px 0; }
+  .timer { flex: 1; min-height: 0; display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .ring { position: relative; height: min(100%, 118px); aspect-ratio: 1; flex: none; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .bg { fill: var(--accent-faint); stroke: var(--line); stroke-width: 7; }
+  .ring .fg { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .5s linear; }
+  .ring .t { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .t b { font-size: 1.35rem; color: var(--ink); font-weight: inherit; }
+  .ring .t small { font-size: .74rem; color: var(--accent-deep); }
+  .steps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .st { display: flex; align-items: center; gap: 7px; font-size: .84rem; color: var(--muted); }
+  .st i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); flex: none; font-style: normal; font-size: .7rem; display: flex; align-items: center; justify-content: center; }
+  .st.cur { color: var(--ink); }
+  .st.cur i { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
+  .st.done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--accent); }
+  .st.done i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .ctl { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
+  .ctl .btn { padding: 5px 12px; }
+  .stamps { flex: none; display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; margin-top: 8px; }
+  .stamps span { aspect-ratio: 1; border-radius: 50%; background: var(--accent-faint); border: 1px solid var(--line); }
+  .stamps span.on { background: var(--accent); border-color: var(--accent); }
+  .stamps span.today { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
+  .foot { flex: none; display: flex; justify-content: space-between; font-size: .76rem; color: var(--muted); margin-top: 4px; }
+  .foot b { color: var(--accent-deep); font-weight: inherit; }
+  .doneb.on { background: var(--accent-deep); color: #fff; }
+  @media (max-height: 360px) { .goal { display: none; } }
+  @media (max-height: 300px) { .tags { display: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="top"><span class="day num" id="day"></span><span class="wk" id="wk"></span>
+    <button class="icon-btn" id="prev" aria-label="전날"></button><button class="icon-btn" id="next" aria-label="다음날"></button></div>
+  <div class="paper"><div class="pt" id="pt"></div><div class="pm" id="pm"></div><div class="tags" id="tags"></div><div class="goal" id="goal"></div></div>
+  <div class="timer">
+    <div class="ring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="fg" cx="60" cy="60" r="52"/></svg><div class="t"><b class="num" id="tt">25:00</b><small id="ts">준비</small></div></div>
+    <div class="steps"><div id="steps"></div>
+      <div class="ctl"><button class="btn" id="play">▶ 시작</button><button class="icon-btn" id="skip" aria-label="다음 단계"></button><button class="btn ghost doneb" id="done">완료 도장</button></div>
+    </div>
+  </div>
+  <div class="stamps" id="stamps"></div>
+  <div class="foot"><span id="cnt"></span><span id="nxt"></span></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('morning abstract 🌅'));
+  const START = PD.parseYmd(PD.param('start', '2026-12-03'));
+  const TOTAL = Math.max(5, +PD.param('min', 25));
+  const SOUND = PD.flag('sound', true);
+  const W = ['1주차 · 표현학습의 기초와 기하학', '2주차 · 멀티모달 정렬과 융합', '3주차 · 모달리티 결손과 불균형', '4주차 · 정보이론과 표현학습', '마지막 2일 · 응용 연구로 연결'];
+  // [약칭, 학회, 주차, 핵심 개념, 모달, 학습 목표, 검색어]
+  const P = [
+    ['Mind the Gap', 'NeurIPS 2022', 0, 'Cone Effect · Modality Gap', '이미지+텍스트', '모달리티가 서로 떨어져 분포하는 이유 이해', 'Mind the Gap modality gap multi-modal contrastive'],
+    ['SimCLR', 'ICML 2020', 0, 'Augmentation · Positive/Negative Pair', '이미지', '라벨 없이 표현을 학습하는 원리 이해', 'SimCLR simple framework contrastive learning'],
+    ['CLIP', 'ICML 2021', 0, 'Contrastive Loss · Zero-shot', '이미지+텍스트', '서로 다른 모달리티의 정렬 원리 이해', 'CLIP learning transferable visual models natural language supervision'],
+    ['SigLIP', 'ICCV 2023', 0, 'Sigmoid · Softmax · Batch Size', '이미지+텍스트', '학습 목적함수의 차이 이해', 'Sigmoid loss for language image pre-training'],
+    ['Barlow Twins', 'ICML 2021', 0, 'Correlation Matrix · Redundancy', '이미지', '표현의 중복을 줄이는 이유 이해', 'Barlow Twins redundancy reduction'],
+    ['VICReg', 'ICLR 2022', 0, 'Variance · Covariance · Collapse', '이미지', '좋은 표현이 가져야 할 통계적 성질 이해', 'VICReg variance invariance covariance regularization'],
+    ['DINO', 'ICCV 2021', 0, 'Self-distillation · Teacher–Student', '이미지', '시각 표현이 형성되는 방식 이해', 'Emerging properties in self-supervised vision transformers'],
+    ['Tensor Fusion Network', 'EMNLP 2017', 1, 'Outer Product · Tensor', '영상+음성+텍스트', '모달리티 간 상호작용 표현 이해', 'Tensor Fusion Network multimodal sentiment analysis'],
+    ['MulT', 'ACL 2019', 1, 'Cross-attention · Temporal Alignment', '영상+음성+텍스트', '시간적으로 불일치하는 정보 처리 이해', 'Multimodal Transformer for unaligned multimodal language sequences'],
+    ['MISA', 'ACM MM 2020', 1, 'Modality-invariant · Modality-specific', '영상+음성+텍스트', '공통 정보와 고유 정보의 차이 이해', 'MISA modality-invariant and -specific representations'],
+    ['ALBEF', 'NeurIPS 2021', 1, 'Alignment · Fusion · Momentum Distillation', '이미지+텍스트', '정렬과 융합을 구분하는 이유 이해', 'Align before fuse ALBEF momentum distillation'],
+    ['Attention Bottlenecks', 'NeurIPS 2021', 1, 'Bottleneck · Attention', '영상+음성', '필요한 정보만 전달하는 구조 이해', 'Attention bottlenecks for multimodal fusion'],
+    ['ImageBind', 'CVPR 2023', 1, 'Joint Embedding · Emergent Alignment', '6개 모달리티', '직접적인 쌍 없이 정렬하는 방식 이해', 'ImageBind one embedding space to bind them all'],
+    ['DINOv2 Meets Text', 'CVPR 2025', 1, 'Dense Feature · Semantic Alignment', '이미지+텍스트', '단일 모달 표현을 멀티모달로 확장하는 방법 이해', 'DINOv2 meets text image- and pixel-level vision-language alignment'],
+    ['ModDrop', 'TPAMI 2016', 2, 'Modality Dropout', 'RGB+Depth+센서', '학습 중 정보를 제거하는 이유 이해', 'ModDrop adaptive multi-modal gesture recognition'],
+    ['What Makes Multimodal Training Hard?', 'CVPR 2020', 2, 'Overfitting · Gradient Blending', '영상+음성', '정보가 많아도 성능이 낮아지는 이유 이해', 'What makes training multi-modal classification networks hard'],
+    ['Modality Competition', 'ICML 2022', 2, 'Feature Learning · Modality Competition', '일반 멀티모달', '특정 모달리티에 학습이 편중되는 원리 이해', 'Modality competition what makes joint training of multi-modal network fail'],
+    ['Balanced Multimodal Learning', 'CVPR 2022', 2, 'Gradient Modulation', '영상+음성', '모달리티별 학습량 조절 이해', 'Balanced multimodal learning via on-the-fly gradient modulation'],
+    ['Missing Modality Robustness', 'CVPR 2022', 2, 'Missing Modality · Robustness', '이미지+텍스트', '결손 문제의 실험 설계 이해', 'Are multimodal transformers robust to missing modality'],
+    ['Multimodal Prompting', 'CVPR 2023', 2, 'Prompt Learning', '이미지+텍스트', '결손 상황에 적응하는 방법 이해', 'Multimodal prompting with missing modalities for visual recognition'],
+    ['Missing Modality PEFT', 'TPAMI 2025', 2, 'PEFT · Adaptation', '복수 모달', '적은 파라미터로 강건성을 확보하는 방법 이해', 'Robust multimodal learning with missing modalities via parameter-efficient adaptation'],
+    ['CPC', 'arXiv 2018', 3, 'Mutual Information · InfoNCE', '이미지·음성·텍스트', '대조학습과 정보이론의 관계 이해', 'Representation learning with contrastive predictive coding'],
+    ['CMC', 'ECCV 2020', 3, 'Multi-view · Shared Information', '이미지·Depth 등', '서로 다른 관측에서 공통 정보를 추출하는 이유 이해', 'Contrastive multiview coding'],
+    ['MINE', 'ICML 2018', 3, 'Entropy · MI · KL Divergence', '일반', '정보량을 수치화하는 방법 이해', 'MINE mutual information neural estimation'],
+    ['Variational Bounds of MI', 'ICML 2019', 3, 'Lower Bound · Bias · Variance', '일반', '상호정보량을 직접 계산하기 어려운 이유 이해', 'On variational bounds of mutual information'],
+    ['Deep VIB', 'ICLR 2017', 3, 'Information Bottleneck · Compression', '일반·이미지', '유용한 정보와 불필요한 정보를 구분하는 원리 이해', 'Deep variational information bottleneck'],
+    ['MMIM', 'EMNLP 2021', 3, 'MI Maximization · InfoMax', '영상+음성+텍스트', '정보이론을 멀티모달 학습에 적용하는 방법 이해', 'Improving multimodal fusion with hierarchical mutual information maximization'],
+    ['Multimodal PID', 'NeurIPS 2023', 3, 'PID · Redundancy · Uniqueness · Synergy', '일반 멀티모달', '모달리티 간 상호작용을 정량화하는 방법 이해', 'Quantifying and modeling multimodal interactions information decomposition'],
+    ['Pic2Word', 'CVPR 2023', 4, 'CIR · Pseudo Token · Mapping', '이미지+텍스트', '표현 공간의 변환 및 조합 이해', 'Pic2Word zero-shot composed image retrieval'],
+    ['Multimodal Industrial AD', 'CVPR 2023', 4, 'Memory Bank · Hybrid Fusion', 'RGB+3D Point Cloud', '표현학습과 정보 융합의 실제 응용 이해', 'Multimodal industrial anomaly detection via hybrid fusion'],
+  ];
+  const STEPS = [['훑어 읽기', 5], ['문장별 해석', 10], ['모르는 개념 정리', 5], ['내 말로 3줄 요약', 5]].map(([n, m]) => [n, m * TOTAL / 25]);
+  const C = 2 * Math.PI * 52, fg = document.getElementById('fg'); fg.style.strokeDasharray = C;
+  ['prev', 'next', 'skip'].forEach((id, i) => (document.getElementById(id).innerHTML = [PD.icon.left, PD.icon.right, PD.icon.skip][i]));
+  const todayIdx = () => PD.dayDiff(START, new Date());
+  let view = Math.max(0, Math.min(29, todayIdx()));
+  const done = () => PD.store.get('done', {});
+  let st = PD.store.get('timer', { step: 0, left: STEPS[0][1] * 60, endAt: 0, running: false, day: '' });
+  if (st.day !== PD.ymd(new Date())) st = { step: 0, left: STEPS[0][1] * 60, endAt: 0, running: false, day: PD.ymd(new Date()) };
+  let audio;
+  const save = () => PD.store.set('timer', st);
+  const remaining = () => (st.running ? Math.max(0, Math.round((st.endAt - Date.now()) / 1000)) : st.left);
+  function chime() { if (!SOUND) return; try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); [784, 988].forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; const t = audio.currentTime + i * .2; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .5); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .55); }); } catch (e) {} }
+  function nextStep(auto) {
+    if (st.step < STEPS.length - 1) { st.step++; st.left = STEPS[st.step][1] * 60; if (st.running) st.endAt = Date.now() + st.left * 1000; }
+    else { st.running = false; st.left = 0; st.step = STEPS.length; }
+    if (auto) chime(); save(); renderTimer();
+  }
+  function renderTimer() {
+    const s = Math.min(st.step, STEPS.length - 1), finished = st.step >= STEPS.length;
+    const left = finished ? 0 : remaining(), tot = STEPS[s][1] * 60;
+    document.getElementById('tt').textContent = finished ? '끝!' : `${PD.pad(Math.floor(left / 60))}:${PD.pad(left % 60)}`;
+    document.getElementById('ts').textContent = finished ? '수고했어요 🌷' : st.running ? STEPS[s][0] : (st.step === 0 && left === tot ? '준비' : '일시정지');
+    fg.style.strokeDashoffset = finished ? 0 : C * (left / tot);
+    document.getElementById('steps').innerHTML = STEPS.map(([n, m], i) => `<div class="st ${i < st.step ? 'done' : i === st.step ? 'cur' : ''}"><i>${i < st.step ? '✓' : i + 1}</i>${n} <span class="muted num">${Math.round(m)}분</span></div>`).join('');
+    document.getElementById('play').textContent = finished ? '↺ 다시' : st.running ? '❚❚ 멈춤' : '▶ 시작';
+  }
+  function render() {
+    const p = P[view], d = new Date(START); d.setDate(d.getDate() + view);
+    const ti = todayIdx(), dn = done();
+    document.getElementById('day').textContent = `Day ${view + 1}/30 · ${d.getMonth() + 1}/${d.getDate()}`;
+    document.getElementById('wk').textContent = W[p[2]];
+    document.getElementById('pt').textContent = p[0];
+    document.getElementById('pm').innerHTML = `${PD.esc(p[1])} · ${PD.esc(p[4])} · <a href="https://www.semanticscholar.org/search?q=${encodeURIComponent(p[6])}" target="_blank" rel="noopener">논문 찾기 ↗</a>`;
+    document.getElementById('tags').innerHTML = p[3].split(' · ').map((t) => `<span>${PD.esc(t)}</span>`).join('');
+    document.getElementById('goal').textContent = '🎯 ' + p[5];
+    document.getElementById('stamps').innerHTML = P.map((_, i) => `<span class="${dn[i] ? 'on' : ''} ${i === ti ? 'today' : ''}" title="Day ${i + 1}: ${PD.esc(P[i][0])}"></span>`).join('');
+    const n = Object.keys(dn).length;
+    document.getElementById('cnt').innerHTML = `완료 <b>${n}</b> / 30편`;
+    document.getElementById('nxt').textContent = view < 29 ? `내일: ${P[view + 1][0]}` : '마지막 날! 🎉';
+    const b = document.getElementById('done'); b.classList.toggle('on', !!dn[view]); b.textContent = dn[view] ? '완료 ✓' : '완료 도장';
+    if (ti < 0 && view === 0) document.getElementById('nxt').textContent = `시작까지 D-${-ti}`;
+  }
+  document.getElementById('play').onclick = () => {
+    if (SOUND && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (st.step >= STEPS.length) { st = { step: 0, left: STEPS[0][1] * 60, endAt: 0, running: false, day: PD.ymd(new Date()) }; }
+    else if (st.running) { st.left = remaining(); st.running = false; }
+    else { st.endAt = Date.now() + st.left * 1000; st.running = true; }
+    save(); renderTimer();
+  };
+  document.getElementById('skip').onclick = () => nextStep(false);
+  document.getElementById('done').onclick = (e) => { const d = done(); if (d[view]) delete d[view]; else { d[view] = PD.ymd(new Date()); PD.burst(e.clientX, e.clientY, 16); } PD.store.set('done', d); render(); };
+  document.getElementById('prev').onclick = () => { view = Math.max(0, view - 1); render(); };
+  document.getElementById('next').onclick = () => { view = Math.min(29, view + 1); render(); };
+  setInterval(() => { if (st.running && remaining() <= 0) nextStep(true); else renderTimer(); }, 500);
+  let last = PD.ymd(new Date());
+  setInterval(() => { const t = PD.ymd(new Date()); if (t !== last) { last = t; view = Math.max(0, Math.min(29, todayIdx())); render(); } }, 60000);
+  render(); renderTimer();
+})();
+</script>
+</body>
+</html>

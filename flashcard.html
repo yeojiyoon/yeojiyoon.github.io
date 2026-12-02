@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="assets/common.css"><script src="assets/common.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<!-- params: decks=it,rl,mm,torch (보여줄 덱)  카드 직접 추가: 연필 버튼 -->
+<!-- params: decks=it,rl,mm,en,torch (보여줄 덱)  카드 직접 추가: 연필 버튼 -->
 <style>
   .top { display: flex; align-items: center; gap: 6px; flex: none; }
   .card:has(.edit-btn) .top { padding-right: 30px; }
@@ -81,6 +81,24 @@
       ['다중 뷰 중복 가정', 'Multi-view redundancy', 'I(X_1; Y \\mid X_2) \\approx 0', '대조학습이 잘 되는 전제: 공유 정보에 과제 정보가 다 들어 있음'],
       ['교차 모달 검색', 'Cross-modal retrieval', '\\hat{j} = \\arg\\max_j \\cos(u_i, v_j)', '공유 임베딩 공간에서 가장 가까운 상대 모달리티 찾기'],
     ] },
+    en: { name: '✍️ 논문 영어', cards: [
+      ['To this end, ...', '', '이를 위해, ...', '문제를 제시한 다음 “그래서 우리는 이렇게 했다”로 넘어갈 때', 'text'],
+      ['We hypothesize that ...', '', '우리는 ~라고 가정(추측)한다', '실험으로 확인할 주장을 꺼낼 때', 'text'],
+      ['... remains underexplored', '', '~은 아직 충분히 연구되지 않았다', '연구 공백(gap)을 말하는 단골 표현', 'text'],
+      ['In contrast to prior work, ...', '', '기존 연구와 달리, ...', '자기 방법의 차별점을 강조할 때', 'text'],
+      ['is attributed to ...', '', '~ 때문이다 (원인을 ~로 본다)', 'The gap is attributed to the cone effect.', 'text'],
+      ['mitigate / alleviate', '', '완화하다', '문제를 “완전히 해결”이 아니라 “줄인다”고 말할 때', 'text'],
+      ['leverage', '', '활용하다', 'We leverage unpaired data to ...', 'text'],
+      ['orthogonal to', '', '~와 독립적인 / 상호 보완적인', '“우리 방법은 그 방법과 같이 쓸 수 있다”는 뜻', 'text'],
+      ['outperforms ... by a large margin', '', '~을 큰 차이로 능가한다', '결과를 자랑할 때. margin = 성능 차이', 'text'],
+      ['under mild assumptions', '', '약한(느슨한) 가정 아래에서', '이론 논문에서 정리가 넓게 성립한다고 말할 때', 'text'],
+      ['empirically / theoretically', '', '실험적으로 / 이론적으로', 'We show both empirically and theoretically that ...', 'text'],
+      ['a principled approach', '', '원리에 근거한(체계적인) 방법', '임시방편이 아니라 이론에서 나온 방법이라는 뜻', 'text'],
+      ['trade-off between A and B', '', 'A와 B 사이의 상충 관계', 'e.g. compression vs. prediction (정보 병목)', 'text'],
+      ['ablation study', '', '구성 요소를 하나씩 빼 보는 실험', '각 부분이 얼마나 기여하는지 확인', 'text'],
+      ['we shed light on ...', '', '~을 밝혀낸다, ~에 대한 이해를 돕는다', '분석 논문의 Abstract에 자주 나와요', 'text'],
+      ['agnostic to ...', '', '~에 상관없이 작동하는', 'modality-agnostic = 모달리티 종류와 무관한', 'text'],
+    ] },
     torch: { name: '🔥 PyTorch', cards: [
       ['텐서 만들기', 'Tensor basics', 'import torch\nx = torch.tensor([[1., 2.], [3., 4.]])\nx.shape, x.dtype, x.device\ntorch.zeros(2, 3); torch.randn(4, 8)', 'shape · dtype · device 세 가지를 늘 확인하기', 'code'],
       ['모양 바꾸기', 'Reshape', 'x.view(-1)          # 펼치기 (연속 메모리)\nx.reshape(2, -1)\nx.permute(0, 2, 1)  # 축 순서 바꾸기\nx.unsqueeze(0)      # 배치 차원 추가', '-1은 "나머지 알아서"라는 뜻', 'code'],
@@ -93,7 +111,7 @@
       ['InfoNCE 구현', 'Contrastive loss', 'z1 = F.normalize(z1, dim=1)\nz2 = F.normalize(z2, dim=1)\nlogits = z1 @ z2.T / tau\nlabels = torch.arange(len(z1))\nloss = F.cross_entropy(logits, labels)', '대각선이 정답인 분류 문제로 바꾸기 (CLIP도 이 모양)', 'code'],
     ] },
   };
-  const show = PD.param('decks', 'it,rl,mm,torch').split(',').map((s) => s.trim()).filter((k) => DECKS[k]);
+  const show = PD.param('decks', 'it,rl,mm,en,torch').split(',').map((s) => s.trim()).filter((k) => DECKS[k]);
   const custom = () => PD.store.get('custom', []);
   const deckKeys = () => show.concat(custom().length ? ['my'] : []);
   const cardsOf = (k) => k === 'my' ? custom().map((l) => { const [q, f, m] = l.split('|').map((s) => (s || '').trim()); return [q, '', f || '', m || '', /\\|\^|_/.test(f || '') ? 'tex' : 'text']; }) : DECKS[k].cards;
