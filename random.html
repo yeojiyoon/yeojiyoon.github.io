@@ -14,6 +14,8 @@
   .pin { position: absolute; left: 50%; top: -6px; width: 22px; height: 22px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 2px 2px rgba(0,0,0,.15)); }
   .pin svg { width: 100%; height: 100%; fill: var(--accent-deep); transform: rotate(180deg); }
   .hub { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30%; aspect-ratio: 1; border-radius: 50%; padding: 0; font-size: min(3.4vw, .9rem); box-shadow: 0 3px 10px var(--accent-soft), inset 0 0 0 3px var(--card); }
+  .hub:hover { transform: translate(-50%, -50%) scale(1.05); }
+  .hub:active { transform: translate(-50%, -50%) scale(.95); }
   .side { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 42%; text-align: center; }
   .res-t { font-size: .74rem; color: var(--muted); }
   .res { font-size: min(5vw, 1.15rem); color: var(--accent-deep); min-height: 1.5em; word-break: keep-all; }
