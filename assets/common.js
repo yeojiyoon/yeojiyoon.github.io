@@ -142,9 +142,10 @@
       '--card': dark ? '#232325' : '#f6f6f6',
       '--card-solid': dark ? '#232325' : '#f6f6f6',
       '--page': dark ? '#232325' : '#f6f6f6',
-      '--strip': dark ? '#19191b' : 'linear-gradient(#e4e4e4, #d9d9d9)',
-      '--bar': dark ? '#303032' : '#f6f6f6',
-      '--ghost': dark ? '#262628' : '#e9e9e9',
+      // 탭 줄 · 주소창 줄: 테마색을 따라가요 (모노톤은 기본 회색)
+      '--strip': mono ? (dark ? '#19191b' : 'linear-gradient(#e4e4e4, #d9d9d9)') : `linear-gradient(${tint(dark ? 0.3 : 0.34)}, ${tint(dark ? 0.24 : 0.42)}), ${dark ? '#19191b' : '#f4f4f4'}`,
+      '--bar': mono ? (dark ? '#303032' : '#f6f6f6') : `linear-gradient(${tint(dark ? 0.2 : 0.13)}, ${tint(dark ? 0.2 : 0.13)}), ${dark ? '#2a2a2c' : '#fbfbfb'}`,
+      '--ghost': mono ? (dark ? '#262628' : '#e9e9e9') : `linear-gradient(${tint(dark ? 0.16 : 0.2)}, ${tint(dark ? 0.16 : 0.2)}), ${dark ? '#222224' : '#f8f8f8'}`,
       '--addr': dark ? '#1c1c1e' : '#ffffff',
       '--win-edge': dark ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.17)',
       '--win-shadow': dark ? '0 18px 40px rgba(0,0,0,.6)' : '0 16px 36px rgba(0,0,0,.22), 0 2px 6px rgba(0,0,0,.08)',
