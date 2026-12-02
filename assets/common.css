@@ -164,3 +164,63 @@ html.nocard .doodle { opacity: .4; }
 .scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; }
 .num { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* =====================================================================
+   Mac skin (skin=mac) — Apple 웹페이지 스타일
+   ===================================================================== */
+html.skin-mac body { font-family: var(--font), -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', sans-serif; padding: 10px; letter-spacing: -0.012em; }
+html.skin-mac.bg-solid body { background: var(--card-solid); }
+html.skin-mac .card {
+  background-color: var(--card);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: .5px solid var(--line);
+  border-radius: var(--radius, 22px);
+  padding: 16px 18px 14px;
+}
+html.skin-mac .tape, html.skin-mac .doodle { display: none; }
+html.skin-mac.nocard .card { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* window title = label with traffic lights */
+html.skin-mac .label {
+  background: none; padding: 0; gap: 0;
+  color: var(--muted); font-size: .74rem; font-weight: 600; letter-spacing: .01em;
+  min-height: 18px;
+}
+html.skin-mac .label-heart { display: none; }
+html.skin-mac .label::before {
+  content: ''; width: 11px; height: 11px; border-radius: 50%; flex: none;
+  background: #ff5f57; box-shadow: 17px 0 0 #febc2e, 34px 0 0 #28c840;
+  margin-right: 52px;
+}
+html.skin-mac[data-mode=dark] .label::before { background: #ff5f57; box-shadow: 17px 0 0 #febc2e, 34px 0 0 #28c840; filter: saturate(.9) brightness(.95); }
+html.skin-mac.nodots .label::before { display: none; }
+
+/* buttons: Apple pills */
+html.skin-mac .btn { background: var(--accent); color: var(--on-accent); font-weight: 500; letter-spacing: -0.01em; padding: 7px 17px; transition: filter .15s, transform .1s, background .2s; }
+html.skin-mac .btn:hover { filter: brightness(1.07); transform: none; }
+html.skin-mac .btn:active { transform: scale(.97); filter: brightness(.95); }
+html.skin-mac .btn.ghost { background: var(--fill); color: var(--ink); }
+html.skin-mac .icon-btn { background: var(--fill); color: var(--ink); }
+html.skin-mac .icon-btn:hover { transform: none; filter: brightness(.96); }
+html.skin-mac .edit-btn { background: var(--fill); color: var(--ink); top: 12px; right: 12px; }
+html.skin-mac .edit-btn:hover { transform: none; }
+html.skin-mac .editor { background: var(--card-solid); }
+html.skin-mac .editor-title { color: var(--ink); font-weight: 600; }
+html.skin-mac .editor textarea { background: var(--fill); border: 1px solid transparent; border-radius: 10px; }
+html.skin-mac .editor textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+html.skin-mac .scroll { scrollbar-color: var(--fill) transparent; }
+html.skin-mac .scroll::-webkit-scrollbar-thumb { background: var(--fill); }
+html.skin-mac input[type=checkbox] { accent-color: var(--accent); }
+html.skin-mac .burst svg { fill: var(--accent); }
+
+/* pixel (도트) font tweaks */
+html.font-pixel body { -webkit-font-smoothing: none; font-smooth: never; letter-spacing: 0; text-rendering: optimizeSpeed; }
+html.skin-mac.font-pixel .card { border-radius: var(--radius, 10px); }
+html.skin-mac.font-pixel .btn, html.skin-mac.font-pixel .label::before { border-radius: 4px; }
+/* widget-level Apple touches */
+html.skin-mac .fill, html.skin-mac .bar i, html.skin-mac .goal i { background: var(--accent) !important; animation: none !important; }
+html.skin-mac .fill .h { display: none; }
+html.skin-mac .paper { background-image: none !important; background-color: var(--fill) !important; border-color: transparent !important; border-radius: 12px !important; }
+html.skin-mac .bunny { filter: saturate(.85); }
+html.skin-mac .paper::before { display: none; }
+html.skin-mac .paper textarea { padding-left: 14px; }

@@ -76,6 +76,7 @@
     </section>
     <section class="panel">
       <h2>② 꾸미기 <small>모든 위젯 공통</small></h2>
+      <div class="row"><label>스타일</label><div class="chips" id="skins"></div></div>
       <div class="row"><label>색감</label><div class="chips" id="themes"></div></div>
       <div class="row"><label>직접 고르기</label><input type="color" id="accent" value="#f29bb4"><label class="cb"><input type="checkbox" id="useAccent"> 이 색 쓰기</label></div>
       <div class="row"><label>모드</label><div class="chips" id="modes"></div></div>
@@ -182,8 +183,11 @@ const WIDGETS = [
     { k: 'links', t: 'lines', label: '링크 (비우면 기본 연구 링크)', ph: '📰 arXiv https://arxiv.org', hint: '(이모지) 이름 https://주소' } ] },
 ];
 const THEMES = [['strawberry', '딸기우유', '#f29bb4'], ['sakura', '벚꽃', '#f4b2c5'], ['rose', '로즈', '#d9819a'], ['peach', '피치', '#f3a491'], ['lilac', '라일락', '#d4a0d0']];
-const FONTS = [['gowun', '고운돋움 (기본)'], ['gaegu', '개구 · 손글씨'], ['himelody', '하이멜로디 · 손글씨'], ['nanumpen', '나눔펜 · 손글씨'], ['poorstory', '푸어스토리'], ['jua', '주아 · 동글'], ['dongle', '동글'], ['batang', '고운바탕 · 명조'], ['noto', '노토 산스']];
-const S = { w: 'clock', theme: 'strawberry', mode: 'auto', vals: {}, bg: 'light', size: 'full' };
+const MAC_THEMES = [['pink', '핑크', '#ff6b9d'], ['mono', '모노톤', '#1d1d1f'], ['sky', '하늘', '#3fa9f5'], ['mint', '민트', '#2fc8a4'], ['lavender', '라벤더', '#a78bfa'], ['peach', '피치', '#ff9466']];
+const MAC_FONTS = [['pretendard', '프리텐다드 · Apple 느낌 (Mac 기본)'], ['sf', '시스템 폰트 (Mac은 SF Pro)'], ['galmuri', '👾 갈무리11 · 도트'], ['galmuri9', '👾 갈무리9 · 작은 도트'], ['galmurimono', '👾 갈무리 모노 · 도트'], ['neodgm', '👾 Neo둥근모 · 레트로 도트'], ['silkscreen', '👾 Silkscreen · 영문 도트']];
+const FONTS = [['gowun', '고운돋움 (다이어리 기본)'], ['gaegu', '개구 · 손글씨'], ['himelody', '하이멜로디 · 손글씨'], ['nanumpen', '나눔펜 · 손글씨'], ['poorstory', '푸어스토리'], ['jua', '주아 · 동글'], ['dongle', '동글'], ['batang', '고운바탕 · 명조'], ['noto', '노토 산스']];
+const SKIN0 = new URLSearchParams(location.search).get('skin') === 'mac' ? 'mac' : 'diary';
+const S = { w: 'clock', skin: SKIN0, theme: SKIN0 === 'mac' ? 'pink' : 'strawberry', mode: 'auto', vals: {}, bg: 'light', size: 'full' };
 const $ = (id) => document.getElementById(id);
 
 function chips(el, items, cur, on) {
@@ -192,13 +196,21 @@ function chips(el, items, cur, on) {
 }
 $('wgrid').innerHTML = WIDGETS.map((w) => `<button class="wbtn ${w.id === S.w ? 'on' : ''}" data-w="${w.id}"><span>${w.e}</span>${w.name}</button>`).join('');
 $('wgrid').onclick = (e) => { const b = e.target.closest('.wbtn'); if (!b) return; S.w = b.dataset.w; document.querySelectorAll('.wbtn').forEach((x) => x.classList.toggle('on', x === b)); renderOpts(); update(); };
-chips($('themes'), THEMES, S.theme, (v) => { S.theme = v; $('useAccent').checked = false; update(); });
+const themeList = () => (S.skin === 'mac' ? MAC_THEMES : THEMES);
+const drawThemes = () => chips($('themes'), themeList(), S.theme, (v) => { S.theme = v; $('useAccent').checked = false; update(); });
+drawThemes();
+chips($('skins'), [['diary', '🌸 핑크 다이어리'], ['mac', '🍎 Mac (Apple 스타일)']], S.skin, (v) => {
+  S.skin = v; S.theme = v === 'mac' ? 'pink' : 'strawberry'; drawThemes();
+  $('font').value = v === 'mac' ? 'pretendard' : 'gowun'; $('radius').value = v === 'mac' ? 22 : 18; $('radiusV').textContent = $('radius').value + 'px'; update();
+});
 chips($('modes'), [['auto', '자동 (기기 설정)'], ['light', '라이트'], ['dark', '다크']], S.mode, (v) => { S.mode = v; if (v !== 'auto') { S.bg = v; chips($('bgs'), BGS, S.bg, setBg); setBg(v); } update(); });
 const BGS = [['light', '☀ 밝은 노션'], ['dark', '🌙 어두운 노션']];
 const setBg = (v) => { S.bg = v; $('stage').className = 'stage ' + v; };
 chips($('bgs'), BGS, S.bg, setBg);
 chips($('sizes'), [['full', '넓게'], ['half', '2단'], ['third', '3단']], S.size, (v) => { S.size = v; update(); });
-$('font').innerHTML = FONTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+$('font').innerHTML = `<optgroup label="🍎 Apple · 👾 도트">${MAC_FONTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</optgroup><optgroup label="🌸 다이어리">${FONTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</optgroup>`;
+$('font').value = S.skin === 'mac' ? 'pretendard' : 'gowun';
+if (S.skin === 'mac') { $('radius').value = 22; $('radiusV').textContent = '22px'; }
 
 function renderOpts() {
   const w = WIDGETS.find((x) => x.id === S.w);
@@ -241,13 +253,14 @@ function renderOpts() {
 function buildQuery() {
   const p = new URLSearchParams();
   if ($('useAccent').checked) p.set('accent', $('accent').value.replace('#', ''));
-  else if (S.theme !== 'strawberry') p.set('theme', S.theme);
+  else if (S.theme !== (S.skin === 'mac' ? 'pink' : 'strawberry')) p.set('theme', S.theme);
+  if (S.skin === 'mac') p.set('skin', 'mac');
   if (S.mode !== 'auto') p.set('mode', S.mode);
-  if ($('font').value !== 'gowun') p.set('font', $('font').value);
+  if ($('font').value !== (S.skin === 'mac' ? 'pretendard' : 'gowun')) p.set('font', $('font').value);
   if (!$('card').checked) p.set('card', '0');
   if (!$('tape').checked) p.set('tape', '0');
   if (!$('deco').checked) p.set('deco', '0');
-  if (+$('radius').value !== 18) p.set('radius', $('radius').value);
+  if (+$('radius').value !== (S.skin === 'mac' ? 22 : 18)) p.set('radius', $('radius').value);
   if ($('noTitle').checked) p.set('title', '');
   else if ($('title').value.trim()) p.set('title', $('title').value.trim());
   const w = WIDGETS.find((x) => x.id === S.w), v = S.vals[w.id] || {};

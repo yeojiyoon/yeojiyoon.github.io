@@ -11,6 +11,8 @@
  *   radius  모서리 둥글기 px (기본 18)
  *   title   위젯 제목(라벨). 빈 값이면 숨김
  *   edit    1 | 0     (연필 버튼으로 내용 편집 허용)
+ *   skin    diary | mac  (mac = Apple 웹페이지 스타일 · theme: pink | mono | sky | mint | lavender | peach)
+ *   dots    1 | 0     (mac 스킨의 신호등 버튼)
  *   id      저장 공간 이름 — 같은 위젯을 여러 페이지에 다른 데이터로 쓰고 싶을 때
  */
 (function () {
@@ -108,16 +110,58 @@
     };
   }
 
+  /* ---------- Mac skin (skin=mac) : Apple 웹페이지 스타일 ---------- */
+  const SKIN = PD.param('skin', 'diary');
+  PD.skin = SKIN;
+  if (SKIN === 'mac') root.classList.add('skin-mac');
+  const MAC = {
+    //        light: accent, deep           dark: accent, deep
+    pink:     ['#ff6b9d', '#d6336c', '#ff85b0', '#ffadc9'],
+    mono:     ['#1d1d1f', '#1d1d1f', '#f5f5f7', '#f5f5f7'],
+    sky:      ['#3fa9f5', '#0071e3', '#64bfff', '#9ad5ff'],
+    mint:     ['#2fc8a4', '#0f8f70', '#4fe0bd', '#8ff0d8'],
+    lavender: ['#a78bfa', '#6d4fd6', '#b9a2ff', '#d3c5ff'],
+    peach:    ['#ff9466', '#d4571f', '#ffa983', '#ffc8ae'],
+  };
+  PD.MAC = MAC;
+  const DIARY2MAC = { strawberry: 'pink', sakura: 'pink', rose: 'pink', peach: 'peach', lilac: 'lavender' };
+  function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255}, ${n >> 8 & 255}, ${n & 255}, ${a})`; }
+  function macPalette(name, custom, dark) {
+    let a, d;
+    if (custom) { const [h, s, l] = hexToHsl(custom); a = custom; d = dark ? hsl(h, s, Math.max(l + 14, 78)) : hsl(h, Math.max(s, 50), Math.min(l - 16, 42)); if (dark) a = hsl(h, s, Math.max(l, 66)); }
+    else { const t = MAC[name] || MAC.pink; a = dark ? t[2] : t[0]; d = dark ? t[3] : t[1]; }
+    const mono = !custom && name === 'mono';
+    const tint = (al) => (a.startsWith('#') ? hexA(a, al) : a.replace(/, 1\)$/, `, ${al})`));
+    return {
+      '--accent': a, '--accent-deep': d,
+      '--accent-soft': mono ? (dark ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.07)') : tint(dark ? 0.22 : 0.14),
+      '--accent-faint': mono ? (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.035)') : tint(dark ? 0.1 : 0.065),
+      '--accent-2': mono ? '#8e8e93' : tint(0.55),
+      '--on-accent': mono && dark ? '#1d1d1f' : '#ffffff',
+      '--card': dark ? 'rgba(30,30,32,.82)' : 'rgba(255,255,255,.8)',
+      '--card-solid': dark ? '#1c1c1e' : '#ffffff',
+      '--line': dark ? 'rgba(255,255,255,.11)' : 'rgba(0,0,0,.09)',
+      '--dot': dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.05)',
+      '--fill': dark ? 'rgba(118,118,128,.26)' : 'rgba(118,118,128,.12)',
+      '--ink': dark ? '#f5f5f7' : '#1d1d1f',
+      '--muted': dark ? '#a1a1a6' : '#6e6e73',
+      '--tape1': 'transparent', '--tape2': 'transparent',
+      '--shadow': dark ? '0 0 0 .5px rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.45)' : '0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.07)',
+    };
+  }
+
   const accentParam = P.get('accent');
+  const themeName = PD.param('theme', SKIN === 'mac' ? 'pink' : 'strawberry');
+  const macName = MAC[themeName] ? themeName : DIARY2MAC[themeName] || 'pink';
   const accent = accentParam
     ? '#' + accentParam.replace('#', '')
-    : PRESETS[PD.param('theme', 'strawberry')] || PRESETS.strawberry;
+    : PRESETS[themeName] || (MAC[themeName] ? MAC[themeName][0] : PRESETS.strawberry);
   const mode = PD.param('mode', 'auto');
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 
   function applyTheme() {
     const dark = mode === 'dark' || (mode === 'auto' && mq && mq.matches);
-    const v = palette(accent, dark);
+    const v = SKIN === 'mac' ? macPalette(macName, accentParam ? accent : null, dark) : palette(accent, dark);
     for (const k in v) root.style.setProperty(k, v[k]);
     root.dataset.mode = dark ? 'dark' : 'light';
     document.dispatchEvent(new CustomEvent('pd:theme'));
@@ -138,13 +182,24 @@
     dongle: { n: 'Dongle', q: 'Dongle:wght@400;700', s: 1.6 },
   };
   PD.FONTS = FONTS;
-  const font = FONTS[PD.param('font', 'gowun')] || FONTS.gowun;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?family=${font.q}&display=swap`;
-  document.head.appendChild(link);
-  root.style.setProperty('--font', `'${font.n}'`);
+  // Apple 스타일 · 도트(픽셀) 폰트
+  Object.assign(FONTS, {
+    pretendard: { n: 'Pretendard', css: 'https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css', s: 0.94 },
+    sf: { n: '-apple-system', stack: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Apple SD Gothic Neo', 'Pretendard', system-ui", css: 'https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css', s: 0.94 },
+    galmuri: { n: 'Galmuri11', css: 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css', s: 0.92, pixel: 1 },
+    galmuri9: { n: 'Galmuri9', css: 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css', s: 0.92, pixel: 1 },
+    galmurimono: { n: 'GalmuriMono11', css: 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css', s: 0.92, pixel: 1 },
+    neodgm: { n: 'Neo둥근모', css: 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css', s: 1.02, pixel: 1 },
+    silkscreen: { n: 'Silkscreen', q: 'Silkscreen', css: 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css', stack: "'Silkscreen', 'Galmuri11'", s: 0.9, pixel: 1 },
+  });
+  const font = FONTS[PD.param('font', SKIN === 'mac' ? 'pretendard' : 'gowun')] || FONTS.gowun;
+  const addCss = (href) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
+  if (font.q) addCss(`https://fonts.googleapis.com/css2?family=${font.q}&display=swap`);
+  if (font.css) addCss(font.css);
+  root.style.setProperty('--font', font.stack || `'${font.n}'`);
   root.style.setProperty('--fs', font.s);
+  if (font.pixel) root.classList.add('font-pixel');
+  if (!PD.flag('dots', true)) root.classList.add('nodots');
 
   /* ---------- layout flags ---------- */
   if (!PD.flag('card', true)) root.classList.add('nocard');
@@ -212,12 +267,15 @@
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 12h12"/></svg>',
   };
 
+  // Mac 스킨: 하트 대신 Apple 스타일 동그라미 (체크 · 도트 · 진행 표시에 공통)
+  if (SKIN === 'mac') PD.icon.heart = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/></svg>';
+
   /* ---------- label / edit button / editor ---------- */
   PD.label = (el, text) => {
     if (!el) return;
     if (!text) { el.style.display = 'none'; return; }
     el.innerHTML = `<span class="label-heart">${PD.icon.heart}</span><span></span>`;
-    el.lastChild.textContent = text;
+    el.lastChild.textContent = PD.skin === 'mac' ? String(text).replace(/\s*[♡♥]\s*/g, ' ').trim() : text;
   };
 
   PD.addEditButton = (onClick, tip = '편집') => {
