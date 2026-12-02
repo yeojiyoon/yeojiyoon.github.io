@@ -158,6 +158,10 @@ const WIDGETS = [
   { id: 'abstract', name: 'Abstract', e: '🌅', h: 420, opts: [
     { k: 'start', t: 'text', label: '1일차 날짜', ph: '2026-12-03', hint: '30일 일정이 이 날짜부터 시작돼요' },
     { k: 'min', t: 'num', label: '하루 시간 (분)', d: 25 } ] },
+  { id: 'venues', name: '학회 마감', e: '🎪', h: 520, opts: [
+    { k: 'tab', t: 'select', label: '처음 보여줄 탭', o: [['dl', '⏰ 마감 D-day'], ['go', '🔗 바로가기']], d: 'dl' },
+    { k: 'cats', t: 'multi', label: '분야', o: [['ML', '머신러닝'], ['CV', '비전'], ['MM', '멀티모달'], ['NLP', '언어'], ['SP', '음성'], ['IT', '정보이론'], ['IR', '검색·데이터'], ['RO', '로보틱스'], ['KR', '국내']], d: 'ML,CV,MM,NLP,SP,IT,IR,RO,KR' },
+    { k: 'conf', t: 'select', label: '개최일도 표시', o: [['0', '마감만'], ['1', '개최일도']], d: '0' } ] },
   { id: 'checklist', name: '체크리스트', e: '☑️', h: 320, opts: [
     { k: 'daily', t: 'lines', label: '매일 반복 항목', ph: '물 한 잔 마시기\n연구 일지 쓰기', hint: '날마다 자동으로 들어가요. 그날만 할 일은 위젯에서 바로 추가해요' } ] },
   { id: 'todo', name: 'Top 3', e: '✅', h: 250, opts: [
