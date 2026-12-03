@@ -333,7 +333,7 @@
   const MC_NAMES = { clock: ['⏰', '시계'], dday: ['🎯', 'D-day'], calendar: ['📅', '달력'], weather: ['⛅', '날씨'], habit: ['✅', '습관 트래커'], progress: ['📊', '진행률'],
     pomodoro: ['🍅', '포모도로'], quote: ['📜', '오늘의 명언'], cheer: ['📣', '응원'], random: ['🎡', '뽑기'], todo: ['✅', 'Top 3'], memo: ['📝', '메모'], flashcard: ['🧮', '수식 카드'],
     heatmap: ['🌱', '공부 잔디'], studytime: ['⏳', '공부 시간'], pytorch: ['🔥', 'PyTorch'], links: ['🔗', '바로가기'], reading: ['📖', '읽는 논문'], checklist: ['☑️', '체크리스트'],
-    abstract: ['🌅', 'Abstract'], venues: ['🎪', '학회 마감'] };
+    abstract: ['🌅', 'Abstract'], venues: ['🎪', '학회 마감'], tamagotchi: ['🥚', '다마고치'] };
   const IC = {
     back: '<svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     fwd: '<svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
