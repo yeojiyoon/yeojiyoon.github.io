@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D-day · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: events=이름 YYYY-MM-DD|이름 YYYY-MM-DD  past=0 (지난 일정 숨기기) -->
+<style>
+  .main { text-align: center; padding: .4rem 0 .5rem; flex: none; }
+  .main .name { font-size: .95rem; color: var(--ink); }
+  .main .big { font-size: min(15vw, 22vh); line-height: 1.05; color: var(--accent-deep); letter-spacing: .01em; }
+  .main .big.today { color: var(--accent); }
+  .main .when { font-size: .78rem; color: var(--muted); }
+  .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; border-top: 1.5px dashed var(--line); padding-top: 8px; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
+  .row .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .d { font-size: .74rem; color: var(--muted); }
+  .chip { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); font-size: .78rem; min-width: 3.6em; text-align: center; }
+  .chip.past { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+  .empty { margin: auto; text-align: center; color: var(--muted); font-size: .85rem; }
+  @media (max-height: 210px) { .list { display: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="main" id="main"></div>
+  <div class="list scroll" id="list"></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('D-day'));
+  const DEF = PD.list('events', ['2학기 시작 🌸 2027-03-02', '새해 🎍 2027-01-01', '크리스마스 🎄 2026-12-25']);
+  const showPast = PD.flag('past', true);
+  const parse = (lines) => lines.map((l) => {
+    const m = /^(.*?)[\s@]+(\d{4}[-./]\d{1,2}[-./]\d{1,2})$/.exec(l.trim());
+    if (!m) return null;
+    const date = PD.parseYmd(m[2]);
+    return date ? { name: m[1].trim() || '이름 없음', date } : null;
+  }).filter(Boolean);
+
+  const label = (n) => (n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`);
+
+  function render() {
+    const lines = PD.store.get('events', null) || DEF;
+    const today = new Date();
+    let ev = parse(lines).map((e) => ({ ...e, n: PD.dayDiff(today, e.date) }));
+    const up = ev.filter((e) => e.n >= 0).sort((a, b) => a.n - b.n);
+    const past = ev.filter((e) => e.n < 0).sort((a, b) => b.n - a.n);
+    ev = showPast ? up.concat(past) : up;
+    const main = document.getElementById('main'), list = document.getElementById('list');
+    if (!ev.length) {
+      main.innerHTML = '';
+      list.innerHTML = `<div class="empty">연필 버튼을 눌러<br>D-day를 추가해 보세요 ✏️</div>`;
+      return;
+    }
+    const f = ev[0];
+    main.innerHTML = `<div class="name">${PD.esc(f.name)}</div>
+      <div class="big num ${f.n === 0 ? 'today' : ''}">${f.n === 0 ? 'D-DAY ♡' : label(f.n)}</div>
+      <div class="when">${PD.fmtDot(f.date)} (${PD.WD[f.date.getDay()]})</div>`;
+    list.innerHTML = ev.slice(1).map((e) => `<div class="row"><span class="n">${PD.esc(e.name)}</span>
+      <span class="d num">${PD.fmtDot(e.date).slice(2)}</span><span class="chip num ${e.n < 0 ? 'past' : ''}">${label(e.n)}</span></div>`).join('');
+    list.style.display = ev.length > 1 ? '' : 'none';
+  }
+  PD.addEditButton(() => PD.editor({
+    title: 'D-day 편집',
+    hint: '한 줄에 하나씩: 이름 YYYY-MM-DD\n예) 학위논문 제출 2027-06-30',
+    value: (PD.store.get('events', null) || DEF).join('\n'),
+    onSave: (l) => { PD.store.set('events', l); render(); },
+    onReset: () => { PD.store.del('events'); render(); },
+  }));
+  render();
+  setInterval(render, 60000);
+})();
+</script>
+</body>
+</html>

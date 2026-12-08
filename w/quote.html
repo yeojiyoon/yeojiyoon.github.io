@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 명언 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: lang=both|ko|en   quotes=문장 — 저자|문장 — 저자 (직접 넣은 명언만 사용) -->
+<style>
+  .box { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0 6%; position: relative; cursor: pointer; }
+  .qm { position: absolute; top: -4px; left: 2%; font-size: 4.2rem; line-height: 1; color: var(--accent); opacity: .45; font-family: Georgia, serif; }
+  .q { font-size: min(5.2vw, 1.15rem); line-height: 1.55; color: var(--ink); transition: opacity .3s; word-break: keep-all; }
+  .ko { font-size: min(4vw, .86rem); color: var(--muted); margin-top: 6px; line-height: 1.5; word-break: keep-all; }
+  .au { margin-top: 10px; font-size: .8rem; color: var(--accent-deep); display: flex; align-items: center; gap: 8px; }
+  .au::before, .au::after { content: ''; width: 18px; border-top: 1.5px solid var(--line); }
+  .fade { opacity: 0; }
+  .hint { position: absolute; bottom: 0; right: 4%; font-size: .74rem; color: var(--muted); opacity: .7; }
+  .shuffle { position: absolute; bottom: 2px; left: 0; width: 24px; height: 24px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="box" id="box" title="눌러서 다른 명언 보기">
+    <span class="qm">“</span>
+    <div id="q"></div>
+  </div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title("today's quote"));
+  const lang = PD.param('lang', 'both');
+  // [원문, 한국어, 저자]
+  const Q = [
+    ['What I cannot create, I do not understand.', '내가 만들 수 없는 것은, 내가 이해하지 못한 것이다.', 'Richard Feynman'],
+    ['The first principle is that you must not fool yourself — and you are the easiest person to fool.', '첫 번째 원칙은 자기 자신을 속이지 않는 것. 그리고 가장 속이기 쉬운 사람이 바로 나 자신이다.', 'Richard Feynman'],
+    ['If I have seen further, it is by standing on the shoulders of giants.', '내가 더 멀리 보았다면, 그것은 거인들의 어깨 위에 서 있었기 때문이다.', 'Isaac Newton'],
+    ['All models are wrong, but some are useful.', '모든 모델은 틀렸다. 하지만 어떤 모델은 쓸모가 있다.', 'George E. P. Box'],
+    ['Nothing in life is to be feared, it is only to be understood.', '삶에서 두려워할 것은 없다. 다만 이해해야 할 것이 있을 뿐.', 'Marie Curie'],
+    ['The important thing is not to stop questioning.', '중요한 것은 질문을 멈추지 않는 것이다.', 'Albert Einstein'],
+    ['Imagination is more important than knowledge.', '상상력은 지식보다 중요하다.', 'Albert Einstein'],
+    ['Chance favors only the prepared mind.', '기회는 준비된 사람에게만 미소 짓는다.', 'Louis Pasteur'],
+    ['We can only see a short distance ahead, but we can see plenty there that needs to be done.', '우리는 앞을 아주 조금밖에 볼 수 없지만, 그 안에도 해야 할 일은 충분히 많다.', 'Alan Turing'],
+    ['Premature optimization is the root of all evil.', '섣부른 최적화는 모든 악의 근원이다.', 'Donald Knuth'],
+    ['Genius is one percent inspiration and ninety-nine percent perspiration.', '천재는 1%의 영감과 99%의 노력으로 이루어진다.', 'Thomas Edison'],
+    ['Entities should not be multiplied beyond necessity.', '필요 이상으로 가정을 늘리지 말라.', "Occam's razor"],
+    ['Stay hungry, stay foolish.', '늘 갈망하고, 늘 우직하게.', 'Whole Earth Catalog'],
+    ['Done is better than perfect.', '완벽한 것보다 끝낸 것이 낫다.', '실리콘밸리 격언'],
+    ['Slow and steady wins the race.', '느려도 꾸준하면 이긴다.', 'Aesop'],
+    ['', '배우고 때때로 익히면 또한 기쁘지 아니한가.', '논어 · 공자'],
+    ['', '아는 것을 안다 하고 모르는 것을 모른다 하는 것, 이것이 아는 것이다.', '논어 · 공자'],
+    ['', '천 리 길도 한 걸음부터.', '노자'],
+    ['', '배우기만 하고 생각하지 않으면 얻는 것이 없고, 생각만 하고 배우지 않으면 위태롭다.', '논어 · 공자'],
+    ['', '늦었다고 생각할 때가 가장 빠를 때다.', '속담'],
+    ['', '낙숫물이 댓돌을 뚫는다.', '속담'],
+    ['', '시작이 반이다.', '속담'],
+  ];
+  const custom = PD.list('quotes', []);
+  const fromLines = (lines) => lines.map((l) => {
+    const m = /^(.*?)\s+[—–-]{1,2}\s+(.+)$/.exec(l);
+    return m ? ['', m[1], m[2]] : ['', l, ''];
+  });
+  const pool = () => {
+    const local = PD.store.get('quotes', null);
+    if (local && local.length) return fromLines(local);
+    if (custom.length) return fromLines(custom);
+    return Q;
+  };
+  let idx = null;
+  function show(i, animate) {
+    const list = pool();
+    idx = ((i % list.length) + list.length) % list.length;
+    const [en, ko, au] = list[idx];
+    const el = document.getElementById('q');
+    const paint = () => {
+      let main = ko, sub = '';
+      if (en && lang === 'en') main = en;
+      else if (en && lang === 'both') { main = en; sub = ko; }
+      el.innerHTML = `<div class="q">${PD.esc(main)}</div>${sub ? `<div class="ko">${PD.esc(sub)}</div>` : ''}${au ? `<div class="au">${PD.esc(au)}</div>` : ''}`;
+      el.classList.remove('fade');
+    };
+    if (animate) { el.classList.add('fade'); setTimeout(paint, 220); } else paint();
+  }
+  const daily = () => PD.hash(PD.ymd(new Date()) + 'q') % pool().length;
+  document.getElementById('box').addEventListener('click', (e) => {
+    let n = idx;
+    const len = pool().length;
+    if (len > 1) while (n === idx) n = Math.floor(Math.random() * len);
+    show(n, true);
+  });
+  PD.addEditButton(() => PD.editor({
+    title: '나만의 명언 편집',
+    hint: '한 줄에 하나씩: 문장 — 저자\n비워 두고 저장하면 기본 명언 모음으로 돌아가요.',
+    value: (PD.store.get('quotes', null) || custom).join('\n'),
+    onSave: (l) => { if (l.length) PD.store.set('quotes', l); else PD.store.del('quotes'); show(daily()); },
+    onReset: () => { PD.store.del('quotes'); show(daily()); },
+  }));
+  show(daily());
+})();
+</script>
+</body>
+</html>

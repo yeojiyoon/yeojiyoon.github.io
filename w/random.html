@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>랜덤 뽑기 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: items=항목|항목|항목   title=오늘 뭐 하지? -->
+<style>
+  .body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 5vw; }
+  .wheelbox { margin-top: 10px; position: relative; height: min(66vh, 56vw); aspect-ratio: 1; max-height: 100%; }
+  .wheel { width: 100%; height: 100%; transition: transform 3.8s cubic-bezier(.15, .75, .18, 1); }
+  .wheel text { font-family: var(--font), sans-serif; fill: var(--ink); }
+  .rim { fill: none; stroke: var(--line); stroke-width: 3; }
+  .pin { position: absolute; left: 50%; top: -6px; width: 22px; height: 22px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 2px 2px rgba(0,0,0,.15)); }
+  .pin svg { width: 100%; height: 100%; fill: var(--accent-deep); transform: rotate(180deg); }
+  .hub { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30%; aspect-ratio: 1; border-radius: 50%; padding: 0; font-size: min(3.4vw, .9rem); box-shadow: 0 3px 10px var(--accent-soft), inset 0 0 0 3px var(--card); }
+  .hub:hover { transform: translate(-50%, -50%) scale(1.05); }
+  .hub:active { transform: translate(-50%, -50%) scale(.95); }
+  .side { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 42%; text-align: center; }
+  .res-t { font-size: .74rem; color: var(--muted); }
+  .res { font-size: min(5vw, 1.15rem); color: var(--accent-deep); min-height: 1.5em; word-break: keep-all; }
+  .res.pop { animation: pop .4s ease; }
+  @media (max-aspect-ratio: 5/4) {
+    .body { flex-direction: column; gap: 6px; }
+    .wheelbox { height: min(64vh, 80vw); }
+    .side { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="body">
+    <div class="wheelbox">
+      <div class="pin"></div>
+      <svg class="wheel" id="wheel" viewBox="0 0 200 200"></svg>
+      <button class="btn hub" id="spin">뽑기!</button>
+    </div>
+    <div class="side"><div class="res-t" id="rt">무엇이 나올까요?</div><div class="res" id="res">♡</div></div>
+  </div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('오늘 뭐 하지?'));
+  document.querySelector('.pin').innerHTML = PD.icon.heart;
+  const DEF = PD.list('items', ['논문 1편 정독 📄', '개념 노트 정리 ✏️', '수식 손으로 유도 ✍️', '코드 재현 30분 💻', 'arXiv 신착 훑기 🔎', '산책 & 커피 ☕']);
+  const items = () => PD.store.get('items', null) || DEF;
+  let rot = 0, spinning = false;
+  const wheel = document.getElementById('wheel');
+  const pt = (a, r) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)];
+
+  function draw() {
+    const it = items(), n = it.length, seg = 360 / n;
+    const cs = getComputedStyle(document.documentElement);
+    const fills = [cs.getPropertyValue('--accent-soft'), cs.getPropertyValue('--card'), cs.getPropertyValue('--accent-faint')];
+    const fsz = n > 10 ? 7 : n > 7 ? 8.2 : 9.5;
+    const maxCh = n > 10 ? 6 : 8;
+    let s = '';
+    it.forEach((label, i) => {
+      const a0 = i * seg, a1 = (i + 1) * seg;
+      const [x0, y0] = pt(a0, 94), [x1, y1] = pt(a1, 94);
+      const fill = n % 2 === 1 && i === n - 1 ? fills[2] : fills[i % 2];
+      s += n === 1 ? `<circle cx="100" cy="100" r="94" fill="${fills[0]}"/>` :
+        `<path d="M100 100L${x0} ${y0}A94 94 0 ${seg > 180 ? 1 : 0} 1 ${x1} ${y1}Z" fill="${fill}" stroke="${cs.getPropertyValue('--line')}" stroke-width="1"/>`;
+      const mid = a0 + seg / 2;
+      const [tx, ty] = pt(mid, 62);
+      const txt = [...label].length > maxCh ? [...label].slice(0, maxCh).join('') + '…' : label;
+      s += `<text x="${tx}" y="${ty}" font-size="${fsz}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${mid > 180 ? mid + 90 : mid - 90} ${tx} ${ty})">${PD.esc(txt)}</text>`;
+    });
+    s += `<circle class="rim" cx="100" cy="100" r="95"/>`;
+    for (let i = 0; i < 24; i++) { const [x, y] = pt(i * 15, 95); s += `<circle cx="${x}" cy="${y}" r="1.6" fill="${cs.getPropertyValue('--accent')}"/>`; }
+    wheel.innerHTML = s;
+  }
+  document.getElementById('spin').onclick = (e) => {
+    if (spinning) return;
+    const it = items(); if (!it.length) return;
+    spinning = true;
+    const n = it.length, seg = 360 / n;
+    const pick = Math.floor(Math.random() * n);
+    const target = pick * seg + seg * (0.2 + Math.random() * 0.6);
+    const cur = ((rot % 360) + 360) % 360;
+    const delta = (((360 - target) - cur) % 360 + 360) % 360;
+    rot += 360 * 5 + delta;
+    wheel.style.transform = `rotate(${rot}deg)`;
+    document.getElementById('rt').textContent = '두근두근…';
+    document.getElementById('res').textContent = '♡ ♡ ♡';
+    setTimeout(() => {
+      spinning = false;
+      document.getElementById('rt').textContent = '오늘의 뽑기 결과';
+      const r = document.getElementById('res');
+      r.textContent = it[pick]; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
+      const b = document.getElementById('spin').getBoundingClientRect();
+      PD.burst(b.left + b.width / 2, b.top + b.height / 2, 14);
+    }, 3900);
+  };
+  PD.addEditButton(() => PD.editor({
+    title: '뽑기 항목 편집',
+    hint: '한 줄에 하나씩 (2~12개 추천). 짧을수록 예쁘게 보여요.',
+    value: items().join('\n'),
+    onSave: (l) => { PD.store.set('items', l); draw(); },
+    onReset: () => { PD.store.del('items'); draw(); },
+  }));
+  document.addEventListener('pd:theme', draw);
+  draw();
+})();
+</script>
+</body>
+</html>

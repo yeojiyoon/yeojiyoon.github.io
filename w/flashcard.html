@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수식 · 개념 카드 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<!-- params: decks=it,rl,mm,en,torch (보여줄 덱)  카드 직접 추가: 연필 버튼 -->
+<style>
+  .top { display: flex; align-items: center; gap: 6px; flex: none; }
+  .card:has(.edit-btn) .top { padding-right: 30px; }
+  .decks { display: flex; gap: 4px; margin: 6px 0; flex: none; overflow-x: auto; scrollbar-width: none; }
+  .dk { border: 0; background: transparent; color: var(--muted); font-size: .74rem; padding: 3px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .dk.on { background: var(--accent-soft); color: var(--accent-deep); }
+  .stage { flex: 1; min-height: 0; perspective: 900px; cursor: pointer; }
+  .flip { position: relative; width: 100%; height: 100%; transition: transform .5s cubic-bezier(.3, .8, .3, 1); transform-style: preserve-3d; }
+  .flip.back { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 14px; border: 1.5px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px 14px; overflow: auto; scrollbar-width: thin; }
+  .front { background: var(--accent-faint); }
+  .front .q { font-size: min(6vw, 1.25rem); color: var(--ink); word-break: keep-all; }
+  .front .en { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+  .front .tap { font-size: .74rem; color: var(--accent-deep); margin-top: 10px; opacity: .8; }
+  .backf { background: var(--card); transform: rotateY(180deg); gap: 8px; }
+  .backf .f { font-size: min(4.6vw, 1.05rem); color: var(--ink); max-width: 100%; overflow-x: auto; }
+  .backf .m { font-size: .8rem; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+  .backf pre { margin: 0; text-align: left; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--ink); background: var(--accent-faint); border-radius: 10px; padding: 8px 10px; max-width: 100%; overflow-x: auto; white-space: pre; user-select: text; }
+  .ctl { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 8px; }
+  .ctl .cnt { font-size: .74rem; color: var(--muted); }
+  .ctl .grow { flex: 1; }
+  .known { font-size: .74rem; padding: 4px 10px; }
+  .known.on { background: var(--accent); color: var(--on-accent); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top"><div class="label" id="label"></div></div>
+  <div class="decks" id="decks"></div>
+  <div class="stage" id="stage"><div class="flip" id="flip"><div class="face front" id="front"></div><div class="face backf" id="back"></div></div></div>
+  <div class="ctl">
+    <button class="icon-btn" id="prev" aria-label="이전"></button>
+    <button class="icon-btn" id="next" aria-label="다음"></button>
+    <button class="icon-btn" id="shuf" aria-label="섞기"></button>
+    <span class="cnt num" id="cnt"></span><span class="grow"></span>
+    <button class="btn ghost sm known" id="known">외웠어요 ✓</button>
+  </div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('formula cards'));
+  // [앞면, 영문, 수식(TeX) 또는 코드, 의미, 종류: tex|code]
+  const DECKS = {
+    it: { name: '📡 정보이론', cards: [
+      ['엔트로피', 'Entropy', 'H(X) = -\\sum_x p(x)\\log p(x)', '확률변수의 평균적인 불확실성(놀라움). 균등분포일 때 최대'],
+      ['조건부 엔트로피', 'Conditional entropy', 'H(Y|X) = -\\sum_{x,y} p(x,y)\\log p(y|x)', 'X를 알고 나서도 Y에 남는 불확실성'],
+      ['체인 룰', 'Chain rule', 'H(X,Y) = H(X) + H(Y|X)', '둘을 함께 아는 정보 = 하나 + 나머지 조건부'],
+      ['KL 발산', 'KL divergence', 'D_{KL}(p\\,\\|\\,q) = \\sum_x p(x)\\log\\frac{p(x)}{q(x)} \\ge 0', 'q로 p를 근사할 때의 정보 손실. 비대칭이고 항상 0 이상'],
+      ['교차 엔트로피', 'Cross-entropy', 'H(p,q) = H(p) + D_{KL}(p\\,\\|\\,q)', '분류 손실의 정체. 정답 분포 p는 고정이니 결국 KL을 줄이는 것'],
+      ['상호정보량', 'Mutual information', 'I(X;Y) = H(X) - H(X|Y) = D_{KL}\\big(p(x,y)\\,\\|\\,p(x)p(y)\\big)', 'Y를 알면 X의 불확실성이 얼마나 줄어드나. 독립이면 0'],
+      ['데이터 처리 부등식', 'Data processing inequality', 'X \\to Y \\to Z \\;\\Rightarrow\\; I(X;Z) \\le I(X;Y)', '가공을 거치면 정보는 늘어나지 않는다'],
+      ['Jensen 부등식', "Jensen's inequality", 'f(\\mathbb{E}[X]) \\le \\mathbb{E}[f(X)] \\quad (f\\ \\text{convex})', 'KL ≥ 0, ELBO 유도에 쓰이는 단골 도구'],
+      ['비율-왜곡 함수', 'Rate–distortion', 'R(D) = \\min_{p(\\hat x|x):\\,\\mathbb{E}[d(X,\\hat X)]\\le D} I(X;\\hat X)', '허용 왜곡 D 안에서 필요한 최소 정보량'],
+    ] },
+    rl: { name: '🎀 표현학습', cards: [
+      ['ELBO', 'Evidence lower bound', '\\log p(x) \\ge \\mathbb{E}_{q(z|x)}[\\log p(x|z)] - D_{KL}(q(z|x)\\,\\|\\,p(z))', '복원 항 − KL 항. VAE가 최대화하는 목표'],
+      ['재매개화 트릭', 'Reparameterization', 'z = \\mu + \\sigma \\odot \\epsilon,\\quad \\epsilon \\sim \\mathcal{N}(0, I)', '샘플링을 미분 가능하게 바꾸는 요령'],
+      ['β-VAE', 'β-VAE', '\\mathbb{E}_q[\\log p(x|z)] - \\beta\\, D_{KL}(q(z|x)\\,\\|\\,p(z))', 'β>1이면 더 압축되고 분리된 표현'],
+      ['정보 병목', 'Information bottleneck', '\\min_{p(z|x)}\\; I(X;Z) - \\beta\\, I(Z;Y)', '입력은 압축, 타깃 정보는 보존'],
+      ['InfoNCE', 'InfoNCE loss', '\\mathcal{L} = -\\mathbb{E}\\left[\\log \\frac{e^{f(x,y)/\\tau}}{\\sum_{j=1}^{N} e^{f(x,y_j)/\\tau}}\\right]', 'N개 중 양성 쌍 고르기. I(X;Y) ≥ log N − L'],
+      ['정렬', 'Alignment', '\\mathcal{L}_{align} = \\mathbb{E}_{(x,y)\\sim p_{pos}}\\|f(x)-f(y)\\|_2^2', '양성 쌍의 임베딩이 가까운 정도'],
+      ['균일성', 'Uniformity', '\\mathcal{L}_{unif} = \\log \\mathbb{E}_{x,y}\\, e^{-t\\|f(x)-f(y)\\|_2^2}', '임베딩이 초구 위에 고르게 퍼진 정도'],
+      ['Barlow Twins', 'Redundancy reduction', '\\sum_i (1-C_{ii})^2 + \\lambda \\sum_{i\\ne j} C_{ij}^2', '교차상관 행렬을 단위행렬로 → 붕괴 방지'],
+      ['DV 하한', 'Donsker–Varadhan', 'I(X;Y) \\ge \\mathbb{E}_{p(x,y)}[T] - \\log \\mathbb{E}_{p(x)p(y)}[e^{T}]', 'MINE이 신경망 T로 최적화하는 MI 하한'],
+    ] },
+    mm: { name: '🌈 멀티모달', cards: [
+      ['CLIP 대조 손실', 'Symmetric InfoNCE', '\\mathcal{L} = \\tfrac{1}{2}\\big(\\mathrm{CE}(S, I) + \\mathrm{CE}(S^\\top, I)\\big),\\; S_{ij} = \\frac{\\langle u_i, v_j\\rangle}{\\tau}', '이미지→텍스트, 텍스트→이미지 양방향 InfoNCE'],
+      ['SigLIP 손실', 'Sigmoid loss', '\\mathcal{L} = -\\frac{1}{N}\\sum_{i,j} \\log \\sigma\\big(z_{ij}(t\\,\\langle u_i, v_j\\rangle + b)\\big)', '소프트맥스 대신 쌍마다 시그모이드. z=+1(짝), −1(아님)'],
+      ['모달리티 간극', 'Modality gap', '\\Delta = \\frac{1}{n}\\sum_i u_i - \\frac{1}{n}\\sum_i v_i', '이미지·텍스트 임베딩이 서로 다른 원뿔에 모여 생기는 거리'],
+      ['정보 분해 (PID)', 'Partial information decomposition', 'I(X_1, X_2; Y) = R + U_1 + U_2 + S', '중복(R) · 고유(U) · 시너지(S) 정보로 나누기'],
+      ['상호작용 정보', 'Interaction information', 'I(X_1; X_2; Y) = I(X_1; X_2) - I(X_1; X_2 \\mid Y)', '두 모달리티와 타깃 사이의 3변수 정보 (음수도 가능)'],
+      ['다중 뷰 중복 가정', 'Multi-view redundancy', 'I(X_1; Y \\mid X_2) \\approx 0', '대조학습이 잘 되는 전제: 공유 정보에 과제 정보가 다 들어 있음'],
+      ['교차 모달 검색', 'Cross-modal retrieval', '\\hat{j} = \\arg\\max_j \\cos(u_i, v_j)', '공유 임베딩 공간에서 가장 가까운 상대 모달리티 찾기'],
+    ] },
+    en: { name: '✍️ 논문 영어', cards: [
+      ['To this end, ...', '', '이를 위해, ...', '문제를 제시한 다음 “그래서 우리는 이렇게 했다”로 넘어갈 때', 'text'],
+      ['We hypothesize that ...', '', '우리는 ~라고 가정(추측)한다', '실험으로 확인할 주장을 꺼낼 때', 'text'],
+      ['... remains underexplored', '', '~은 아직 충분히 연구되지 않았다', '연구 공백(gap)을 말하는 단골 표현', 'text'],
+      ['In contrast to prior work, ...', '', '기존 연구와 달리, ...', '자기 방법의 차별점을 강조할 때', 'text'],
+      ['is attributed to ...', '', '~ 때문이다 (원인을 ~로 본다)', 'The gap is attributed to the cone effect.', 'text'],
+      ['mitigate / alleviate', '', '완화하다', '문제를 “완전히 해결”이 아니라 “줄인다”고 말할 때', 'text'],
+      ['leverage', '', '활용하다', 'We leverage unpaired data to ...', 'text'],
+      ['orthogonal to', '', '~와 독립적인 / 상호 보완적인', '“우리 방법은 그 방법과 같이 쓸 수 있다”는 뜻', 'text'],
+      ['outperforms ... by a large margin', '', '~을 큰 차이로 능가한다', '결과를 자랑할 때. margin = 성능 차이', 'text'],
+      ['under mild assumptions', '', '약한(느슨한) 가정 아래에서', '이론 논문에서 정리가 넓게 성립한다고 말할 때', 'text'],
+      ['empirically / theoretically', '', '실험적으로 / 이론적으로', 'We show both empirically and theoretically that ...', 'text'],
+      ['a principled approach', '', '원리에 근거한(체계적인) 방법', '임시방편이 아니라 이론에서 나온 방법이라는 뜻', 'text'],
+      ['trade-off between A and B', '', 'A와 B 사이의 상충 관계', 'e.g. compression vs. prediction (정보 병목)', 'text'],
+      ['ablation study', '', '구성 요소를 하나씩 빼 보는 실험', '각 부분이 얼마나 기여하는지 확인', 'text'],
+      ['we shed light on ...', '', '~을 밝혀낸다, ~에 대한 이해를 돕는다', '분석 논문의 Abstract에 자주 나와요', 'text'],
+      ['agnostic to ...', '', '~에 상관없이 작동하는', 'modality-agnostic = 모달리티 종류와 무관한', 'text'],
+    ] },
+    torch: { name: '🔥 PyTorch', cards: [
+      ['텐서 만들기', 'Tensor basics', 'import torch\nx = torch.tensor([[1., 2.], [3., 4.]])\nx.shape, x.dtype, x.device\ntorch.zeros(2, 3); torch.randn(4, 8)', 'shape · dtype · device 세 가지를 늘 확인하기', 'code'],
+      ['모양 바꾸기', 'Reshape', 'x.view(-1)          # 펼치기 (연속 메모리)\nx.reshape(2, -1)\nx.permute(0, 2, 1)  # 축 순서 바꾸기\nx.unsqueeze(0)      # 배치 차원 추가', '-1은 "나머지 알아서"라는 뜻', 'code'],
+      ['자동 미분', 'Autograd', 'w = torch.randn(3, requires_grad=True)\nloss = (w ** 2).sum()\nloss.backward()\nw.grad   # = 2 * w', 'backward() 한 번에 모든 grad가 계산돼요', 'code'],
+      ['모델 만들기', 'nn.Module', 'import torch.nn as nn\nclass MLP(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.net = nn.Sequential(\n            nn.Linear(784, 256), nn.ReLU(),\n            nn.Linear(256, 10))\n    def forward(self, x):\n        return self.net(x)', '__init__에서 층을 만들고 forward에서 연결', 'code'],
+      ['학습 루프', 'Training step', 'for x, y in loader:\n    x, y = x.to(device), y.to(device)\n    logits = model(x)\n    loss = F.cross_entropy(logits, y)\n    opt.zero_grad()\n    loss.backward()\n    opt.step()', 'zero_grad → forward → loss → backward → step', 'code'],
+      ['데이터 로더', 'DataLoader', 'from torch.utils.data import DataLoader\nloader = DataLoader(dataset,\n    batch_size=128, shuffle=True,\n    num_workers=2)', 'Dataset은 __len__과 __getitem__만 있으면 OK', 'code'],
+      ['평가 모드', 'Eval', 'model.eval()\nwith torch.no_grad():\n    pred = model(x).argmax(dim=1)\nmodel.train()', 'eval()은 Dropout·BN 동작을, no_grad()는 메모리를 바꿔요', 'code'],
+      ['저장·불러오기', 'Checkpoint', "torch.save(model.state_dict(), 'ckpt.pt')\nmodel.load_state_dict(torch.load('ckpt.pt'))", '모델 객체 말고 state_dict를 저장하기', 'code'],
+      ['InfoNCE 구현', 'Contrastive loss', 'z1 = F.normalize(z1, dim=1)\nz2 = F.normalize(z2, dim=1)\nlogits = z1 @ z2.T / tau\nlabels = torch.arange(len(z1))\nloss = F.cross_entropy(logits, labels)', '대각선이 정답인 분류 문제로 바꾸기 (CLIP도 이 모양)', 'code'],
+    ] },
+  };
+  const show = PD.param('decks', 'it,rl,mm,en,torch').split(',').map((s) => s.trim()).filter((k) => DECKS[k]);
+  const custom = () => PD.store.get('custom', []);
+  const deckKeys = () => show.concat(custom().length ? ['my'] : []);
+  const cardsOf = (k) => k === 'my' ? custom().map((l) => { const [q, f, m] = l.split('|').map((s) => (s || '').trim()); return [q, '', f || '', m || '', /\\|\^|_/.test(f || '') ? 'tex' : 'text']; }) : DECKS[k].cards;
+  let deck = PD.store.get('deck', show[0]); if (!deckKeys().includes(deck)) deck = deckKeys()[0];
+  let order = [], pos = 0, back = false;
+  const known = () => PD.store.get('known', {});
+  ['prev', 'next', 'shuf'].forEach((id, i) => (document.getElementById(id).innerHTML = [PD.icon.left, PD.icon.right, PD.icon.shuffle][i]));
+  function setDeck(k, shuffle) {
+    deck = k; PD.store.set('deck', k);
+    order = cardsOf(k).map((_, i) => i);
+    if (shuffle) order.sort(() => Math.random() - .5);
+    pos = 0; back = false; render();
+  }
+  function tex(s, el) { if (window.katex) { try { katex.render(s, el, { throwOnError: false, displayMode: true }); return; } catch (e) {} } el.textContent = s; }
+  function render() {
+    document.getElementById('decks').innerHTML = deckKeys().map((k) => `<button class="dk ${k === deck ? 'on' : ''}" data-k="${k}">${k === 'my' ? '⭐ 내 카드' : DECKS[k].name}</button>`).join('');
+    const cards = cardsOf(deck); if (!cards.length) return;
+    const idx = order[pos], c = cards[idx], key = deck + ':' + c[0];
+    const kn = !!known()[key];
+    document.getElementById('front').innerHTML = `<div class="q">${PD.esc(c[0])}</div>${c[1] ? `<div class="en">${PD.esc(c[1])}</div>` : ''}<div class="tap">${kn ? '✓ 외운 카드 · ' : ''}눌러서 뒤집기</div>`;
+    const b = document.getElementById('back');
+    b.innerHTML = '';
+    if (c[4] === 'code') { const pre = document.createElement('pre'); pre.textContent = c[2]; b.appendChild(pre); }
+    else if (c[4] === 'text') { const d = document.createElement('div'); d.className = 'f'; d.textContent = c[2]; b.appendChild(d); }
+    else { const d = document.createElement('div'); d.className = 'f'; tex(c[2], d); b.appendChild(d); }
+    if (c[3]) { const m = document.createElement('div'); m.className = 'm'; m.textContent = c[3]; b.appendChild(m); }
+    document.getElementById('flip').classList.toggle('back', back);
+    const total = cards.length, kc = cards.filter((x) => known()[deck + ':' + x[0]]).length;
+    document.getElementById('cnt').textContent = `${pos + 1}/${total} · 외움 ${kc}`;
+    const kb = document.getElementById('known'); kb.classList.toggle('on', kn); kb.textContent = kn ? '외웠어요 ✓' : '외웠어요?';
+  }
+  document.getElementById('stage').onclick = () => { back = !back; document.getElementById('flip').classList.toggle('back', back); };
+  document.getElementById('prev').onclick = () => { pos = (pos - 1 + order.length) % order.length; back = false; render(); };
+  document.getElementById('next').onclick = () => { pos = (pos + 1) % order.length; back = false; render(); };
+  document.getElementById('shuf').onclick = () => setDeck(deck, true);
+  document.getElementById('decks').onclick = (e) => { const b = e.target.closest('.dk'); if (b) setDeck(b.dataset.k); };
+  document.getElementById('known').onclick = (e) => { const c = cardsOf(deck)[order[pos]], k = known(), key = deck + ':' + c[0]; if (k[key]) delete k[key]; else { k[key] = 1; PD.burst(e.clientX, e.clientY, 8); } PD.store.set('known', k); render(); };
+  PD.addEditButton(() => PD.editor({
+    title: '내 카드 만들기 (⭐ 내 카드 덱)',
+    hint: '한 줄에 하나씩: 앞면 | 뒷면(수식은 TeX) | 설명\n예) 엔트로피 | H(X)=-\\sum p\\log p | 평균 불확실성',
+    value: custom().join('\n'),
+    onSave: (l) => { PD.store.set('custom', l); setDeck(l.length ? 'my' : show[0]); },
+    onReset: () => { PD.store.del('custom'); setDeck(show[0]); },
+  }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') document.getElementById('next').click(); if (e.key === 'ArrowLeft') document.getElementById('prev').click(); if (e.key === ' ') { e.preventDefault(); document.getElementById('stage').click(); } });
+  setDeck(deck);
+  window.addEventListener('load', render); // re-render once KaTeX arrives
+})();
+</script>
+</body>
+</html>

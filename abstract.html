@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>아침 Abstract 독파 · Pink Diary</title>
 <link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
-<!-- params: start=2026-12-03 (1일차 날짜)  min=25 (총 시간, 단계 비율 유지)  sound=1 -->
+<!-- params: min=25 (총 시간, 단계 비율 유지)  sound=1 · 날짜와 무관하게 진도(완료 도장) 기준으로 다음 편을 보여 줌 -->
 <style>
   .top { display: flex; align-items: center; gap: 6px; flex: none; margin-top: 6px; }
   .card:has(.edit-btn) .top { padding-right: 28px; }
@@ -34,11 +34,12 @@
   .st.done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--accent); }
   .st.done i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .ctl { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
-  .ctl .btn { padding: 5px 12px; }
+  .ctl .btn { padding: 5px 12px; white-space: nowrap; }
+  .ctl { flex-wrap: wrap; }
   .stamps { flex: none; display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; margin-top: 8px; }
   .stamps span { aspect-ratio: 1; border-radius: 50%; background: var(--accent-faint); border: 1px solid var(--line); }
   .stamps span.on { background: var(--accent); border-color: var(--accent); }
-  .stamps span.today { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
+  .stamps span.cur { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
   .foot { flex: none; display: flex; justify-content: space-between; font-size: .76rem; color: var(--muted); margin-top: 4px; }
   .foot b { color: var(--accent-deep); font-weight: inherit; }
   .doneb.on { background: var(--accent-deep); color: var(--card, #fff); }
@@ -50,7 +51,7 @@
 <div class="card">
   <div class="label" id="label"></div>
   <div class="top"><span class="day num" id="day"></span><span class="wk" id="wk"></span>
-    <button class="icon-btn" id="prev" aria-label="전날"></button><button class="icon-btn" id="next" aria-label="다음날"></button></div>
+    <button class="icon-btn" id="prev" aria-label="이전 편"></button><button class="icon-btn" id="next" aria-label="다음 편"></button></div>
   <div class="paper"><div class="pt" id="pt"></div><div class="pm" id="pm"></div><div class="tags" id="tags"></div><div class="goal" id="goal"></div></div>
   <div class="timer">
     <div class="ring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="fg" cx="60" cy="60" r="52"/></svg><div class="t"><b class="num" id="tt">25:00</b><small id="ts">준비</small></div></div>
@@ -64,10 +65,9 @@
 <script>
 (() => {
   PD.label(document.getElementById('label'), PD.title('morning abstract 🌅'));
-  const START = PD.parseYmd(PD.param('start', '2026-12-03'));
   const TOTAL = Math.max(5, +PD.param('min', 25));
   const SOUND = PD.flag('sound', true);
-  const W = ['1주차 · 표현학습의 기초와 기하학', '2주차 · 멀티모달 정렬과 융합', '3주차 · 모달리티 결손과 불균형', '4주차 · 정보이론과 표현학습', '마지막 2일 · 응용 연구로 연결'];
+  const W = ['Part 1 · 표현학습의 기초와 기하학', 'Part 2 · 멀티모달 정렬과 융합', 'Part 3 · 모달리티 결손과 불균형', 'Part 4 · 정보이론과 표현학습', 'Part 5 · 응용 연구로 연결'];
   // [약칭, 학회, 주차, 핵심 개념, 모달, 학습 목표, 검색어]
   const P = [
     ['Mind the Gap', 'NeurIPS 2022', 0, 'Cone Effect · Modality Gap', '이미지+텍스트', '모달리티가 서로 떨어져 분포하는 이유 이해', 'Mind the Gap modality gap multi-modal contrastive'],
@@ -104,9 +104,9 @@
   const STEPS = [['훑어 읽기', 5], ['문장별 해석', 10], ['모르는 개념 정리', 5], ['내 말로 3줄 요약', 5]].map(([n, m]) => [n, m * TOTAL / 25]);
   const C = 2 * Math.PI * 52, fg = document.getElementById('fg'); fg.style.strokeDasharray = C;
   ['prev', 'next', 'skip'].forEach((id, i) => (document.getElementById(id).innerHTML = [PD.icon.left, PD.icon.right, PD.icon.skip][i]));
-  const todayIdx = () => PD.dayDiff(START, new Date());
-  let view = Math.max(0, Math.min(29, todayIdx()));
   const done = () => PD.store.get('done', {});
+  const curIdx = () => { const d = done(); for (let i = 0; i < 30; i++) if (!d[i]) return i; return 29; };
+  let view = curIdx();
   let st = PD.store.get('timer', { step: 0, left: STEPS[0][1] * 60, endAt: 0, running: false, day: '' });
   if (st.day !== PD.ymd(new Date())) st = { step: 0, left: STEPS[0][1] * 60, endAt: 0, running: false, day: PD.ymd(new Date()) };
   let audio;
@@ -128,20 +128,18 @@
     document.getElementById('play').textContent = finished ? '↺ 다시' : st.running ? '❚❚ 멈춤' : '▶ 시작';
   }
   function render() {
-    const p = P[view], d = new Date(START); d.setDate(d.getDate() + view);
-    const ti = todayIdx(), dn = done();
-    document.getElementById('day').textContent = `Day ${view + 1}/30 · ${d.getMonth() + 1}/${d.getDate()}`;
+    const p = P[view], ci = curIdx(), dn = done();
+    document.getElementById('day').textContent = `No.${view + 1} / 30`;
     document.getElementById('wk').textContent = W[p[2]];
     document.getElementById('pt').textContent = p[0];
     document.getElementById('pm').innerHTML = `${PD.esc(p[1])} · ${PD.esc(p[4])} · <a href="https://www.semanticscholar.org/search?q=${encodeURIComponent(p[6])}" target="_blank" rel="noopener">논문 찾기 ↗</a>`;
     document.getElementById('tags').innerHTML = p[3].split(' · ').map((t) => `<span>${PD.esc(t)}</span>`).join('');
     document.getElementById('goal').textContent = '🎯 ' + p[5];
-    document.getElementById('stamps').innerHTML = P.map((_, i) => `<span class="${dn[i] ? 'on' : ''} ${i === ti ? 'today' : ''}" title="Day ${i + 1}: ${PD.esc(P[i][0])}"></span>`).join('');
+    document.getElementById('stamps').innerHTML = P.map((_, i) => `<span class="${dn[i] ? 'on' : ''} ${i === ci && !dn[i] ? 'cur' : ''}" title="No.${i + 1}: ${PD.esc(P[i][0])}"></span>`).join('');
     const n = Object.keys(dn).length;
     document.getElementById('cnt').innerHTML = `완료 <b>${n}</b> / 30편`;
-    document.getElementById('nxt').textContent = view < 29 ? `내일: ${P[view + 1][0]}` : '마지막 날! 🎉';
+    document.getElementById('nxt').textContent = n >= 30 ? '30편 완주! 🎉' : view !== ci ? `지금 읽을 편: No.${ci + 1}` : view < 29 ? `다음: ${P[view + 1][0]}` : '마지막 편!';
     const b = document.getElementById('done'); b.classList.toggle('on', !!dn[view]); b.textContent = dn[view] ? '완료 ✓' : '완료 도장';
-    if (ti < 0 && view === 0) document.getElementById('nxt').textContent = `시작까지 D-${-ti}`;
   }
   document.getElementById('play').onclick = () => {
     if (SOUND && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
@@ -151,12 +149,10 @@
     save(); renderTimer();
   };
   document.getElementById('skip').onclick = () => nextStep(false);
-  document.getElementById('done').onclick = (e) => { const d = done(); if (d[view]) delete d[view]; else { d[view] = PD.ymd(new Date()); PD.burst(e.clientX, e.clientY, 16); } PD.store.set('done', d); render(); };
+  document.getElementById('done').onclick = (e) => { const d = done(); if (d[view]) delete d[view]; else { d[view] = PD.ymd(new Date()); PD.burst(e.clientX, e.clientY, 16); } PD.store.set('done', d); if (d[view] && view < 29 && view === curIdx() - 1) { const v = view; setTimeout(() => { if (view === v) { view = curIdx(); render(); } }, 900); } render(); };
   document.getElementById('prev').onclick = () => { view = Math.max(0, view - 1); render(); };
   document.getElementById('next').onclick = () => { view = Math.min(29, view + 1); render(); };
   setInterval(() => { if (st.running && remaining() <= 0) nextStep(true); else renderTimer(); }, 500);
-  let last = PD.ymd(new Date());
-  setInterval(() => { const t = PD.ymd(new Date()); if (t !== last) { last = t; view = Math.max(0, Math.min(29, todayIdx())); render(); } }, 60000);
   render(); renderTimer();
 })();
 </script>

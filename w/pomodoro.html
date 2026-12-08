@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>포모도로 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: focus=25 short=5 long=15 rounds=4 sound=1 auto=0 (자동으로 다음 단계 시작) -->
+<style>
+  .tabs { display: flex; gap: 4px; justify-content: center; margin: 4px 0 2px; flex: none; }
+  .tab { border: 0; background: transparent; color: var(--muted); font-size: .78rem; padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+  .tab.on { background: var(--accent-soft); color: var(--accent-deep); }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .ringbox { position: relative; height: min(46vh, 60vw); aspect-ratio: 1; }
+  .ringbox svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring-bg { fill: var(--accent-faint); stroke: var(--line); stroke-width: 7; }
+  .ring-fg { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .5s linear; }
+  .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .t { font-size: min(10vh, 11vw); line-height: 1; color: var(--ink); }
+  .ph { font-size: .74rem; color: var(--accent-deep); margin-top: 3px; }
+  .dots { display: flex; gap: 4px; margin-top: 4px; }
+  .dots i { width: 9px; height: 9px; display: block; }
+  .dots i svg { width: 100%; height: 100%; fill: var(--line); }
+  .dots i.on svg { fill: var(--accent); }
+  .side { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .ctl { display: flex; gap: 8px; align-items: center; }
+  .play { width: 46px; height: 46px; border-radius: 50%; padding: 0; }
+  .play svg { width: 20px; height: 20px; }
+  .stat { font-size: .74rem; color: var(--muted); }
+  .stat b { color: var(--accent-deep); font-weight: inherit; }
+  @media (min-aspect-ratio: 3/2) {
+    .body { flex-direction: row; gap: 6vw; }
+    .ringbox { height: min(64vh, 40vw); }
+  }
+  .ringbox.done { animation: pulse 1s ease 3; }
+  @keyframes pulse { 50% { transform: scale(1.05); } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="tabs" id="tabs">
+    <button class="tab" data-m="focus">집중</button><button class="tab" data-m="short">짧은 휴식</button><button class="tab" data-m="long">긴 휴식</button>
+  </div>
+  <div class="body">
+    <div class="ringbox" id="ringbox">
+      <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle class="ring-fg" id="fg" cx="60" cy="60" r="52"/></svg>
+      <div class="mid"><div class="t num" id="t">25:00</div><div class="ph" id="ph"></div><div class="dots" id="dots"></div></div>
+    </div>
+    <div class="side">
+      <div class="ctl">
+        <button class="icon-btn" id="reset" aria-label="다시"></button>
+        <button class="btn play" id="play" aria-label="시작"></button>
+        <button class="icon-btn" id="skip" aria-label="건너뛰기"></button>
+      </div>
+      <div class="stat num" id="stat"></div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('pomodoro'));
+  const MIN = { focus: +PD.param('focus', 25), short: +PD.param('short', 5), long: +PD.param('long', 15) };
+  const ROUNDS = Math.max(1, +PD.param('rounds', 4));
+  const SOUND = PD.flag('sound', true), AUTO = PD.flag('auto', false);
+  const NAME = { focus: '집중 시간 ✍️', short: '잠깐 쉬어요 🍵', long: '푹 쉬어요 🌷' };
+  const C = 2 * Math.PI * 52;
+  const fg = document.getElementById('fg');
+  fg.style.strokeDasharray = C;
+  document.getElementById('reset').innerHTML = PD.icon.reset;
+  document.getElementById('skip').innerHTML = PD.icon.skip;
+
+  let st = PD.store.get('state', null) || { mode: 'focus', left: MIN.focus * 60, endAt: 0, running: false, round: 0 };
+  let audio;
+  const today = () => { const t = PD.store.get('today', { d: '', n: 0, m: 0 }); return t.d === PD.ymd(new Date()) ? t : { d: PD.ymd(new Date()), n: 0, m: 0 }; };
+  const save = () => PD.store.set('state', st);
+
+  function chime() {
+    if (!SOUND) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      [659.25, 783.99, 1046.5].forEach((f, i) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        const t0 = audio.currentTime + i * 0.18;
+        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.18, t0 + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + .6);
+        o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + .65);
+      });
+    } catch (e) {}
+  }
+  const remaining = () => (st.running ? Math.max(0, Math.round((st.endAt - Date.now()) / 1000)) : st.left);
+  function setMode(m, keepRunning = false) {
+    st.mode = m; st.left = MIN[m] * 60; st.running = keepRunning;
+    if (keepRunning) st.endAt = Date.now() + st.left * 1000;
+    save(); draw();
+  }
+  function finish(manual) {
+    if (st.mode === 'focus') {
+      if (!manual) { const t = today(); t.n++; t.m += MIN.focus; PD.store.set('today', t); }
+      st.round = (st.round + 1) % ROUNDS;
+      setMode(st.round === 0 ? 'long' : 'short', AUTO && !manual);
+    } else setMode('focus', AUTO && !manual);
+    if (!manual) {
+      chime();
+      const rb = document.getElementById('ringbox');
+      rb.classList.remove('done'); void rb.offsetWidth; rb.classList.add('done');
+    }
+  }
+  function draw() {
+    const left = remaining(), total = MIN[st.mode] * 60;
+    document.getElementById('t').textContent = `${PD.pad(Math.floor(left / 60))}:${PD.pad(left % 60)}`;
+    document.getElementById('ph').textContent = NAME[st.mode];
+    fg.style.strokeDashoffset = C * (1 - (total - left) / total);
+    fg.style.stroke = st.mode === 'focus' ? 'var(--accent)' : 'var(--accent-2)';
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.m === st.mode));
+    document.getElementById('play').innerHTML = st.running ? PD.icon.pause : PD.icon.play;
+    document.getElementById('dots').innerHTML = Array.from({ length: ROUNDS }, (_, i) => `<i class="${i < st.round ? 'on' : ''}">${PD.icon.heart}</i>`).join('');
+    const t = today();
+    document.getElementById('stat').innerHTML = `오늘 🍅 <b>${t.n}</b>개 · 집중 <b>${Math.floor(t.m / 60) ? Math.floor(t.m / 60) + '시간 ' : ''}${t.m % 60}분</b>`;
+    document.title = st.running ? `${document.getElementById('t').textContent} · ${NAME[st.mode]}` : '포모도로 · Pink Diary';
+  }
+  document.getElementById('play').onclick = () => {
+    if (SOUND && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (st.running) { st.left = remaining(); st.running = false; }
+    else { st.endAt = Date.now() + st.left * 1000; st.running = true; }
+    save(); draw();
+  };
+  document.getElementById('reset').onclick = () => setMode(st.mode);
+  document.getElementById('skip').onclick = () => finish(true);
+  document.getElementById('tabs').onclick = (e) => { const b = e.target.closest('.tab'); if (b) setMode(b.dataset.m); };
+  setInterval(() => { if (st.running && remaining() <= 0) finish(false); else draw(); }, 500);
+  if (st.running && remaining() <= 0) finish(false);
+  draw();
+})();
+</script>
+</body>
+</html>

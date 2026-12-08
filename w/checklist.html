@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 체크리스트 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: daily=매일 반복 항목|… (날마다 자동으로 들어가는 루틴)  hide=1 (완료한 항목 아래로) -->
+<style>
+  .head { display: flex; align-items: center; gap: 6px; margin: 6px 0 4px; flex: none; }
+  .card:has(.edit-btn) .head { padding-right: 30px; }
+  .head .d { flex: 1; font-size: .9rem; color: var(--ink); }
+  .head .d small { color: var(--muted); font-size: .78rem; margin-left: 4px; }
+  .head .icon-btn { width: 26px; height: 26px; }
+  .bar { flex: none; height: 8px; border-radius: 99px; background: var(--accent-faint); border: 1px solid var(--line); overflow: hidden; margin-bottom: 6px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-deep)); transition: width .35s; }
+  .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
+  .it { display: flex; align-items: center; gap: 9px; padding: 5px 6px; border-radius: 10px; cursor: pointer; }
+  .it:hover { background: var(--accent-faint); }
+  .box { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--accent); flex: none; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+  .it.on .box { background: var(--accent); }
+  .it.on .box::after { content: ''; width: 5px; height: 10px; border: solid var(--on-accent); border-width: 0 2.4px 2.4px 0; transform: rotate(45deg) translate(-1px, -1px); }
+  .t { flex: 1; font-size: .95rem; color: var(--ink); word-break: keep-all; }
+  .it.on .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--accent); }
+  .tag { font-size: .74rem; color: var(--accent-deep); background: var(--accent-soft); border-radius: 99px; padding: 0 7px; flex: none; }
+  .x { border: 0; background: none; color: var(--muted); font-size: 1rem; cursor: pointer; opacity: 0; padding: 0 4px; }
+  .it:hover .x { opacity: .8; }
+  @media (hover: none) { .x { opacity: .6; } }
+  .add { flex: none; display: flex; gap: 6px; padding-top: 8px; }
+  .add input { flex: 1; min-width: 0; font: inherit; font-size: .92rem; color: var(--ink); background: var(--accent-faint); border: 1.5px dashed var(--line); border-radius: 12px; padding: 6px 10px; outline: none; user-select: text; }
+  .add input:focus { border-color: var(--accent); border-style: solid; }
+  .empty { margin: auto; color: var(--muted); font-size: .9rem; text-align: center; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="head">
+    <span class="d" id="d"></span>
+    <button class="icon-btn" id="prev" aria-label="전날"></button>
+    <button class="icon-btn" id="next" aria-label="다음날"></button>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="list scroll" id="list"></div>
+  <form class="add" id="add"><input id="inp" placeholder="+ 오늘 할 일 추가 (Enter)" maxlength="80"><button class="btn sm" type="submit">추가</button></form>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('today’s checklist'));
+  const DEF = PD.list('daily', ['물 한 잔 마시기 💧', '연구 일지 쓰기 📓', '논문 30분 읽기 📄', 'PyTorch 30분 🔥']);
+  const sinkDone = PD.flag('hide', true);
+  document.getElementById('prev').innerHTML = PD.icon.left;
+  document.getElementById('next').innerHTML = PD.icon.right;
+  let off = 0;
+  const routine = () => PD.store.get('routine', null) || DEF;
+  const days = () => PD.store.get('days', {});
+  const dayKey = () => { const d = new Date(); d.setDate(d.getDate() + off); return PD.ymd(d); };
+  const getDay = (k) => days()[k] || { extra: [], done: {}, removed: {} };
+  function setDay(k, v) { const a = days(); a[k] = v; const ks = Object.keys(a).sort(); while (ks.length > 60) delete a[ks.shift()]; PD.store.set('days', a); }
+  function items(k) {
+    const d = getDay(k);
+    return routine().filter((r) => !d.removed[r]).map((t) => ({ t, r: true })).concat(d.extra.map((t) => ({ t, r: false })));
+  }
+  function render() {
+    const k = dayKey(), d = getDay(k), dt = PD.parseYmd(k);
+    let list = items(k).map((x) => ({ ...x, on: !!d.done[x.t] }));
+    const n = list.filter((x) => x.on).length;
+    document.getElementById('d').innerHTML = `${dt.getMonth() + 1}월 ${dt.getDate()}일 ${PD.WD[dt.getDay()]}요일<small>${off === 0 ? '오늘' : off === -1 ? '어제' : off === 1 ? '내일' : ''} · ${n}/${list.length}</small>`;
+    document.getElementById('bar').style.width = (list.length ? n / list.length * 100 : 0) + '%';
+    if (sinkDone) list = list.filter((x) => !x.on).concat(list.filter((x) => x.on));
+    document.getElementById('list').innerHTML = list.length ? list.map((x) => `<div class="it ${x.on ? 'on' : ''}" data-t="${PD.esc(x.t)}" data-r="${x.r ? 1 : 0}">
+      <span class="box"></span><span class="t">${PD.esc(x.t)}</span>${x.r ? '<span class="tag">매일</span>' : ''}<button class="x" aria-label="삭제" title="${x.r ? '오늘만 빼기' : '삭제'}">×</button></div>`).join('')
+      : '<div class="empty">아래에 할 일을 적어 보세요 ✏️</div>';
+    document.getElementById('next').disabled = off >= 1;
+  }
+  document.getElementById('list').onclick = (e) => {
+    const row = e.target.closest('.it'); if (!row) return;
+    const k = dayKey(), d = getDay(k), t = row.dataset.t;
+    if (e.target.closest('.x')) {
+      if (row.dataset.r === '1') d.removed[t] = true; else d.extra = d.extra.filter((x) => x !== t);
+      delete d.done[t];
+    } else {
+      if (d.done[t]) delete d.done[t]; else { d.done[t] = 1; PD.burst(e.clientX, e.clientY, 7); }
+      const all = items(k); if (all.length && all.every((x) => d.done[x.t]) && d.done[t]) PD.burst(e.clientX, e.clientY, 16);
+    }
+    setDay(k, d); render();
+  };
+  document.getElementById('add').onsubmit = (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('inp'), v = inp.value.trim(); if (!v) return;
+    const k = dayKey(), d = getDay(k);
+    if (!items(k).some((x) => x.t === v)) d.extra.push(v);
+    setDay(k, d); inp.value = ''; render();
+  };
+  document.getElementById('prev').onclick = () => { off--; render(); };
+  document.getElementById('next').onclick = () => { if (off < 1) { off++; render(); } };
+  PD.addEditButton(() => PD.editor({
+    title: '매일 반복할 항목', hint: '한 줄에 하나씩. 날마다 체크리스트에 자동으로 들어가요.\n그날만 필요한 일은 아래 입력칸에 추가하면 돼요.',
+    value: routine().join('\n'), onSave: (l) => { PD.store.set('routine', l); render(); }, onReset: () => { PD.store.del('routine'); render(); },
+  }), '매일 항목 편집');
+  let last = PD.ymd(new Date());
+  setInterval(() => { const t = PD.ymd(new Date()); if (t !== last) { last = t; render(); } }, 60000);
+  render();
+})();
+</script>
+</body>
+</html>

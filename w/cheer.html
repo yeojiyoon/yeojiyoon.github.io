@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>응원 문구 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: name=지은 (to. 이름 표시)  every=0 (n분마다 자동 변경)  msgs=문구|문구 -->
+<style>
+  .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: min(4vw, 18px); cursor: pointer; }
+  .mochi { height: min(46vh, 30vw); aspect-ratio: 1; flex: none; animation: bob 3s ease-in-out infinite; }
+  .mochi svg { width: 100%; height: 100%; overflow: visible; }
+  .m-body { fill: #fff; stroke: var(--line); stroke-width: 2.5; }
+  html[data-mode="dark"] .m-body { fill: #f3e6eb; stroke: transparent; }
+  .m-ear { fill: #fff; stroke: var(--line); stroke-width: 2.5; }
+  html[data-mode="dark"] .m-ear { fill: #f3e6eb; stroke: transparent; }
+  .m-inner { fill: var(--accent); opacity: .5; }
+  .m-eye { fill: #4a3540; }
+  .m-cheek { fill: var(--accent); opacity: .6; }
+  .m-mouth { fill: none; stroke: #4a3540; stroke-width: 2; stroke-linecap: round; }
+  .m-arm { fill: none; stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+  .m-flag { fill: var(--accent); }
+  .m-stick { stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+  .wave { transform-origin: 82px 62px; animation: wave 1.2s ease-in-out infinite; }
+  .bubble { position: relative; max-width: 62%; background: var(--accent-faint); border: 1.5px solid var(--line); border-radius: 18px; padding: 10px 14px; }
+  .bubble::before { content: ''; position: absolute; left: -9px; top: 50%; width: 14px; height: 14px; background: var(--accent-faint); border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); transform: translateY(-50%) rotate(45deg); border-radius: 0 0 0 4px; }
+  .msg { font-size: min(4.6vw, 1.05rem); line-height: 1.5; word-break: keep-all; transition: opacity .25s, transform .25s; }
+  .to { font-size: .74rem; color: var(--accent-deep); margin-bottom: 3px; }
+  .msg.out { opacity: 0; transform: translateY(4px); }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  @keyframes wave { 50% { transform: rotate(-14deg); } }
+  .stage.jump .mochi { animation: jump .45s ease; }
+  @keyframes jump { 40% { transform: translateY(-12px) scale(1.04, .96); } }
+  @media (max-aspect-ratio: 1/1) {
+    .stage { flex-direction: column; }
+    .bubble { max-width: 92%; }
+    .bubble::before { left: 50%; top: -9px; transform: translateX(-50%) rotate(135deg); }
+    .mochi { height: min(36vh, 40vw); }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="stage" id="stage" title="눌러서 다른 응원 받기">
+    <div class="mochi"><svg viewBox="0 0 100 100" aria-hidden="true">
+      <ellipse class="m-ear" cx="36" cy="22" rx="8" ry="17" transform="rotate(-12 36 22)"/><ellipse class="m-inner" cx="36" cy="23" rx="3.5" ry="11" transform="rotate(-12 36 23)"/>
+      <ellipse class="m-ear" cx="62" cy="22" rx="8" ry="17" transform="rotate(12 62 22)"/><ellipse class="m-inner" cx="62" cy="23" rx="3.5" ry="11" transform="rotate(12 62 23)"/>
+      <path class="m-body" d="M50 34c22 0 34 16 34 32 0 14-12 22-34 22S16 80 16 66c0-16 12-32 34-32z"/>
+      <circle class="m-eye" cx="40" cy="60" r="3"/><circle class="m-eye" cx="60" cy="60" r="3"/>
+      <circle cx="41" cy="59" r="1" fill="#fff"/><circle cx="61" cy="59" r="1" fill="#fff"/>
+      <ellipse class="m-cheek" cx="32" cy="67" rx="5" ry="3"/><ellipse class="m-cheek" cx="68" cy="67" rx="5" ry="3"/>
+      <path class="m-mouth" d="M46 66q4 4 8 0"/>
+      <g class="wave"><line class="m-stick" x1="86" y1="64" x2="94" y2="38"/><path class="m-flag" d="M94 38l-14 2 3 7-3 6 12-2z"/></g>
+    </svg></div>
+    <div class="bubble"><div class="to" id="to"></div><div class="msg" id="msg"></div></div>
+  </div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('cheer up'));
+  const name = PD.param('name', '');
+  const every = +PD.param('every', 0);
+  const MSG = [
+    '오늘 읽은 한 페이지가 내일의 아이디어가 돼요 📄',
+    '리젝은 끝이 아니라 리비전의 시작이에요 💌',
+    'loss가 안 줄어도, 너는 매일 성장 중 📈',
+    '이해 안 되는 수식은 내일의 내가 풀어줄 거예요 ✏️',
+    '커피 한 잔, 논문 한 편, 그리고 나 ☕',
+    '모르는 걸 아는 것도 연구의 절반이에요',
+    '지금 헤매는 그 길이 나만의 연구 주제가 돼요 🗺',
+    '오늘은 딱 한 섹션만. 그것도 충분해요',
+    '교수님도 처음엔 다 대학원생이었어요 🤭',
+    '쉬는 것도 실험 계획의 일부예요 🌙',
+    '천천히 가도 멈추지만 않으면 돼요 🐢',
+    '실험 실패 = 데이터 하나 추가 🧪',
+    '오늘 쓴 한 줄이 논문의 첫 줄이 될지도 몰라요',
+    '비교는 arXiv랑만, 나랑은 하지 않기 🙅‍♀️',
+    '너의 질문은 충분히 좋은 질문이에요 💭',
+    '밥은 먹고 연구해요! 뇌도 연료가 필요해요 🍙',
+    '모든 대가도 한때는 초보였어요',
+    '오늘도 책상에 앉은 너, 이미 대단해 ✨',
+    '복잡해 보이면 일단 그림부터 그려 보기 🎨',
+    '버그는 숨어 있어도 결국 너한테 들킨다 🐛',
+    '1학기의 나보다 오늘의 내가 더 많이 알아요',
+    '정보량은 놀라움에서 온대요. 오늘의 놀라움을 즐기기!',
+    '좋은 표현(representation)은 하루아침에 학습되지 않아요 🌱',
+    '내 속도대로, 내 방식대로 🎀',
+    '막히면 산책 10분. 아이디어는 걸을 때 와요 🚶‍♀️',
+    '읽다 만 논문도 괜찮아요. 다시 펼치면 되니까',
+    '세상에 쓸모없는 삽질은 없어요 ⛏',
+    '오늘 할 일: 나를 너무 몰아붙이지 않기 🫶',
+    '작은 진전도 진전이에요. 체크 하나 해볼까요? ✅',
+    '네가 하는 연구, 생각보다 훨씬 멋져요 💗',
+  ];
+  const custom = PD.list('msgs', []);
+  const pool = () => { const l = PD.store.get('msgs', null); return (l && l.length) ? l : (custom.length ? custom : MSG); };
+  let idx = -1;
+  const msg = document.getElementById('msg');
+  document.getElementById('to').textContent = name ? `to. ${name} ♡` : '';
+  document.getElementById('to').style.display = name ? '' : 'none';
+  function show(i, anim) {
+    const p = pool();
+    idx = ((i % p.length) + p.length) % p.length;
+    const paint = () => { msg.textContent = p[idx]; msg.classList.remove('out'); };
+    if (anim) { msg.classList.add('out'); setTimeout(paint, 200); } else paint();
+  }
+  function next(e) {
+    const p = pool(); let n = idx;
+    if (p.length > 1) while (n === idx) n = Math.floor(Math.random() * p.length);
+    show(n, true);
+    const st = document.getElementById('stage');
+    st.classList.remove('jump'); void st.offsetWidth; st.classList.add('jump');
+    if (e) PD.burst(e.clientX, e.clientY, 9);
+  }
+  document.getElementById('stage').addEventListener('click', next);
+  if (every > 0) setInterval(() => next(), every * 60e3);
+  PD.addEditButton(() => PD.editor({
+    title: '응원 문구 편집',
+    hint: '한 줄에 하나씩 적어 주세요.\n비워 두고 저장하면 기본 문구로 돌아가요.',
+    value: (PD.store.get('msgs', null) || custom).join('\n'),
+    onSave: (l) => { if (l.length) PD.store.set('msgs', l); else PD.store.del('msgs'); show(0); },
+    onReset: () => { PD.store.del('msgs'); show(0); },
+  }));
+  show(PD.hash(PD.ymd(new Date()) + new Date().getHours()) % pool().length);
+})();
+</script>
+</body>
+</html>

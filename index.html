@@ -157,8 +157,7 @@ const WIDGETS = [
   { id: 'random', name: '뽑기', e: '🎡', h: 300, opts: [
     { k: 'items', t: 'lines', label: '뽑기 항목', ph: '논문 1편 정독\n코드 재현 30분\n산책 & 커피', hint: '한 줄에 하나씩 (2~12개)' } ] },
   { id: 'abstract', name: 'Abstract', e: '🌅', h: 420, opts: [
-    { k: 'start', t: 'text', label: '1일차 날짜', ph: '2026-12-03', hint: '30일 일정이 이 날짜부터 시작돼요' },
-    { k: 'min', t: 'num', label: '하루 시간 (분)', d: 25 } ] },
+    { k: 'min', t: 'num', label: '한 편당 시간 (분)', d: 25, hint: '날짜와 상관없이 완료 도장 순서대로 다음 편이 나와요' } ] },
   { id: 'tamagotchi', name: '다마고치', e: '🥚', h: 470, opts: [
     { k: 'name', t: 'text', label: '펫 이름', ph: '말랑이' },
     { k: 'src', t: 'text', label: '공부 기록을 읽어 올 위젯 id', ph: '예: study', hint: '비우면 이 위젯과 같은 id의 뽀모도로·Abstract·체크리스트·공부시간·습관 기록을 읽어요' } ] },

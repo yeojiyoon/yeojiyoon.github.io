@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>날씨 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: city=서울  lat=37.5665  lon=126.978  q=도시이름(자동 검색)  days=4  unit=c|f
+     날씨 데이터: Open-Meteo (무료, 키 불필요) -->
+<style>
+  .now { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: min(5vw, 22px); }
+  .ico { width: min(26vw, 32vh); height: min(26vw, 32vh); flex: none; }
+  .ico svg { width: 100%; height: 100%; overflow: visible; }
+  .temp { font-size: min(11vw, 15vh); line-height: 1; color: var(--ink); white-space: nowrap; }
+  .temp .dg { font-size: .5em; color: var(--accent-deep); vertical-align: .55em; margin-left: 1px; }
+  .desc { font-size: .95rem; color: var(--accent-deep); margin-top: 2px; }
+  .sub { font-size: .74rem; color: var(--muted); margin-top: 2px; }
+  .city { font-size: .74rem; color: var(--muted); }
+  .tip { flex: none; align-self: center; font-size: .78rem; padding: 2px 12px; border-radius: 999px; background: var(--accent-faint); border: 1px dashed var(--line); margin: 2px 0 6px; }
+  .days { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; border-top: 1.5px dashed var(--line); padding-top: 6px; }
+  .dd { text-align: center; font-size: .74rem; color: var(--muted); }
+  .dd .mi { width: 26px; height: 26px; margin: 1px auto; }
+  .dd .mi svg { width: 100%; height: 100%; }
+  .dd b { color: var(--ink); font-weight: inherit; }
+  .dd .pp { color: var(--accent-deep); font-size: .74rem; }
+  .err { margin: auto; color: var(--muted); font-size: .85rem; text-align: center; }
+  .top { display: flex; align-items: center; gap: 8px; flex: none; }
+  @media (max-height: 230px) { .days { display: none; } }
+  @media (max-height: 230px) { .card .hilo { display: block !important; } }
+  .card:has(.days:not([style*='none'])) .hilo { display: none; }
+  @media (max-height: 170px) { .tip { display: none; } }
+  /* icon parts */
+  .sun-c { fill: #ffd27a; } .sun-r { stroke: #ffc65c; stroke-width: 3; stroke-linecap: round; }
+  .moon { fill: #ffe3a8; }
+  .cloud { fill: #ffffff; stroke: var(--line); stroke-width: 2; }
+  html[data-mode="dark"] .cloud { fill: #d9cfd4; stroke: transparent; }
+  .cloud.grey { fill: var(--accent-soft); }
+  html[data-mode="dark"] .cloud.grey { fill: #8c7d85; }
+  .drop { stroke: #8ec5f0; stroke-width: 3; stroke-linecap: round; }
+  .flake { fill: #b9dcf7; }
+  .bolt { fill: #ffd27a; }
+  .fog { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+  .cheek { fill: var(--accent); opacity: .55; }
+  .eye { fill: var(--ink); }
+  html[data-mode="dark"] .eye { fill: #3a2c33; }
+  .float { animation: float 4s ease-in-out infinite; transform-origin: center; }
+  .spin { animation: spin 18s linear infinite; transform-origin: 50px 50px; transform-box: view-box; }
+  @keyframes float { 50% { transform: translateY(-3px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top"><div class="label" id="label"></div><span class="city" id="city"></span></div>
+  <div class="now" id="now"><div class="err">날씨 불러오는 중…</div></div>
+  <div class="tip" id="tip" style="display:none"></div>
+  <div class="days" id="days"></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('weather'));
+  let lat = parseFloat(PD.param('lat', '37.5665')), lon = parseFloat(PD.param('lon', '126.978'));
+  let city = PD.param('city', PD.P.get('q') ? '' : '서울');
+  const q = PD.param('q', '');
+  const nDays = Math.max(0, Math.min(6, parseInt(PD.param('days', '4'), 10)));
+  const unitF = PD.param('unit', 'c') === 'f';
+
+  const face = (y) => `<circle class="eye" cx="43" cy="${y}" r="2.2"/><circle class="eye" cx="57" cy="${y}" r="2.2"/>
+    <path d="M46.5 ${y + 5}q3.5 3 7 0" fill="none" stroke="currentColor" class="eye" style="stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round"/>
+    <ellipse class="cheek" cx="38" cy="${y + 5}" rx="3.4" ry="2.2"/><ellipse class="cheek" cx="62" cy="${y + 5}" rx="3.4" ry="2.2"/>`;
+  const cloudPath = (dx = 0, dy = 0, s = 1, cls = 'cloud') =>
+    `<path class="${cls}" transform="translate(${dx} ${dy}) scale(${s})" d="M30 72h42a14 14 0 0 0 1-28 20 20 0 0 0-38-4 14 14 0 0 0-5 32z"/>`;
+  const sun = (cx = 50, cy = 50, r = 17, rays = true, faceOn = true) => {
+    let s = rays ? `<g class="spin">` + Array.from({ length: 8 }, (_, i) => {
+      const a = i * Math.PI / 4;
+      return `<line class="sun-r" x1="${cx + Math.cos(a) * (r + 6)}" y1="${cy + Math.sin(a) * (r + 6)}" x2="${cx + Math.cos(a) * (r + 12)}" y2="${cy + Math.sin(a) * (r + 12)}"/>`;
+    }).join('') + '</g>' : '';
+    return s + `<circle class="sun-c" cx="${cx}" cy="${cy}" r="${r}"/>` + (faceOn ? face(cy - 2) : '');
+  };
+  const moon = () => `<path class="moon" d="M60 22a26 26 0 1 0 20 38 22 22 0 0 1-20-38z"/>`;
+  function icon(code, day = 1, mini = false) {
+    const ff = mini ? '' : face(58);
+    if (code === 0) return day ? sun(50, 50, 18, true, !mini) : moon();
+    if (code <= 2) return (day ? sun(36, 36, 14, true, false) : `<g transform="translate(-14 -14) scale(.8)">${moon()}</g>`) + `<g class="float">${cloudPath(4, 6, .92)}${ff}</g>`;
+    if (code === 3) return `<g class="float">${cloudPath(-10, -10, .75, 'cloud grey')}${cloudPath(2, 2)}${ff}</g>`;
+    if (code === 45 || code === 48) return `<g class="float">${cloudPath(0, -6)}</g><line class="fog" x1="24" y1="80" x2="76" y2="80"/><line class="fog" x1="32" y1="90" x2="70" y2="90"/>`;
+    const drops = (n) => Array.from({ length: n }, (_, i) => `<line class="drop" x1="${36 + i * 12}" y1="${78 + (i % 2) * 4}" x2="${32 + i * 12}" y2="${88 + (i % 2) * 4}"/>`).join('');
+    const flakes = () => [36, 50, 64].map((x, i) => `<circle class="flake" cx="${x}" cy="${84 + (i % 2) * 6}" r="3.6"/>`).join('');
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return `<g class="float">${cloudPath(0, -8)}${mini ? '' : face(50)}</g>${drops(code >= 63 || code >= 81 ? 3 : 2)}`;
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return `<g class="float">${cloudPath(0, -8)}${mini ? '' : face(50)}</g>${flakes()}`;
+    if (code >= 95) return `<g class="float">${cloudPath(0, -8, 1, 'cloud grey')}</g><path class="bolt" d="M52 66l-10 16h8l-4 14 14-19h-8l5-11z"/>`;
+    return cloudPath();
+  }
+  const DESC = (c) => c === 0 ? '맑음' : c === 1 ? '대체로 맑음' : c === 2 ? '구름 조금' : c === 3 ? '흐림' :
+    c === 45 || c === 48 ? '안개' : c >= 51 && c <= 57 ? '이슬비' : c >= 61 && c <= 67 ? '비' :
+    c >= 71 && c <= 77 ? '눈' : c >= 80 && c <= 82 ? '소나기' : c === 85 || c === 86 ? '소낙눈' : c >= 95 ? '뇌우' : '-';
+  function tipFor(c, t) {
+    if (c >= 95) return '천둥번개! 실내에서 논문 읽기 ⚡';
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return '우산 꼭 챙기기 ☂';
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return '눈 와요, 미끄럼 조심 ❄';
+    if (t <= 0) return '손난로랑 목도리 필수 🧣';
+    if (t >= 28) return '물 자주 마시기 💧';
+    if (c <= 1) return '잠깐 산책하기 좋은 날 🌷';
+    return '포근한 카페 공부 날씨 ☕';
+  }
+  const deg = (v) => Math.round(unitF ? v * 9 / 5 + 32 : v);
+
+  async function geocode() {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=ko&format=json`);
+    const j = await r.json();
+    if (!j.results || !j.results.length) throw new Error('city');
+    lat = j.results[0].latitude; lon = j.results[0].longitude;
+    if (!city) city = j.results[0].name;
+  }
+  async function load() {
+    const key = `wx:${lat.toFixed(2)},${lon.toFixed(2)}`;
+    const cached = PD.store.get(key, null);
+    if (cached && Date.now() - cached.t < 25 * 60e3) return cached.d;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('net');
+    const d = await r.json();
+    PD.store.set(key, { t: Date.now(), d });
+    return d;
+  }
+  async function run() {
+    try {
+      if (q && !PD.P.get('lat')) await geocode();
+      const d = await load();
+      const c = d.current, code = c.weather_code;
+      document.getElementById('city').textContent = city ? `📍 ${city}` : '';
+      document.getElementById('now').innerHTML = `<div class="ico"><svg viewBox="0 0 100 100">${icon(code, c.is_day)}</svg></div>
+        <div><div class="temp num">${deg(c.temperature_2m)}<span class="dg">°${unitF ? 'F' : ''}</span></div>
+        <div class="desc">${DESC(code)}</div>
+        <div class="sub num">체감 ${deg(c.apparent_temperature)}° · 습도 ${c.relative_humidity_2m}%</div>
+        <div class="sub num hilo">최고 ${deg(d.daily.temperature_2m_max[0])}° / 최저 ${deg(d.daily.temperature_2m_min[0])}°</div></div>`;
+      const tip = document.getElementById('tip');
+      tip.textContent = tipFor(code, c.temperature_2m); tip.style.display = '';
+      let html = '';
+      for (let i = 1; i <= nDays && i < d.daily.time.length; i++) {
+        const dt = PD.parseYmd(d.daily.time[i]);
+        const pp = d.daily.precipitation_probability_max[i];
+        html += `<div class="dd"><div>${i === 1 ? '내일' : PD.WD[dt.getDay()]}</div>
+          <div class="mi"><svg viewBox="0 0 100 100">${icon(d.daily.weather_code[i], 1, true)}</svg></div>
+          <div class="num"><b>${deg(d.daily.temperature_2m_max[i])}°</b> ${deg(d.daily.temperature_2m_min[i])}°</div>
+          ${pp != null && pp >= 30 ? `<div class="pp num">☂ ${pp}%</div>` : ''}</div>`;
+      }
+      const days = document.getElementById('days');
+      days.innerHTML = html; days.style.display = html ? '' : 'none';
+    } catch (e) {
+      document.getElementById('now').innerHTML = `<div class="err">${e.message === 'city' ? '도시를 찾지 못했어요 🥲' : '날씨를 불러오지 못했어요.<br>잠시 후 다시 시도할게요 🌧'}</div>`;
+    }
+  }
+  run();
+  setInterval(run, 30 * 60e3);
+})();
+</script>
+</body>
+</html>

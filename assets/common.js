@@ -115,6 +115,7 @@
   const SKIN = PD.param('skin', 'diary');
   PD.skin = SKIN;
   if (SKIN === 'mac') root.classList.add('skin-mac');
+  if (SKIN === 'mac' && PD.param('theme', '') === 'mono' && PD.param('lights', 'gray') !== 'color') root.classList.add('mc-graylights');
   const MAC = {
     //        light: accent, deep           dark: accent, deep
     pink:     ['#ff6b9d', '#d6336c', '#ff85b0', '#ffadc9'],
