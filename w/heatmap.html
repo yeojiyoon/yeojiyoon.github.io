@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>공부 잔디 · Pink Diary</title>
 <link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
-<!-- params: weeks=20 -->
+<!-- params: weeks=20  auto=study,eng (그 id의 Abstract 도장 · 체크리스트 · 뽀모도로 · 공부 시간을 모아 자동으로 칠함) -->
 <style>
   .sub { font-size: .74rem; color: var(--muted); margin: 6px 2px 6px; flex: none; }
   .sub b { color: var(--accent-deep); font-weight: inherit; }
@@ -38,7 +38,26 @@
 (() => {
   PD.label(document.getElementById('label'), PD.title('study garden 🌱'));
   const W = Math.max(8, Math.min(30, +PD.param('weeks', 20)));
-  const data = () => PD.store.get('lv', {});
+  const AUTO = PD.param('auto', '').split(',').map((x) => x.trim()).filter(Boolean);
+  const rd = (w, id, k) => { try { return JSON.parse(localStorage.getItem(`pinkdiary:${w}:${id}:${k}`)) || null; } catch (e) { return null; } };
+  function autoPts() {
+    const pts = {}; const add = (k, n) => { if (n > 0) pts[k] = (pts[k] || 0) + n; };
+    AUTO.forEach((id) => {
+      Object.values(rd('abstract', id, 'done') || {}).forEach((d) => add(d, 2));
+      Object.entries(rd('checklist', id, 'days') || {}).forEach(([d, v]) => add(d, Object.keys((v && v.done) || {}).length));
+      Object.entries(rd('pomodoro', id, 'hist') || {}).forEach(([d, n]) => add(d, n));
+      const t = rd('pomodoro', id, 'today'); if (t && t.d) add(t.d, Math.max(0, t.n - (((rd('pomodoro', id, 'hist') || {})[t.d]) || 0)));
+      Object.entries(rd('studytime', id, 'min') || {}).forEach(([d, m]) => add(d, Math.floor(m / 30)));
+    });
+    return pts;
+  }
+  const lvOf = (p) => (p <= 0 ? 0 : p <= 2 ? 1 : p <= 4 ? 2 : p <= 7 ? 3 : 4);
+  const data = () => {
+    const lv = Object.assign({}, PD.store.get('lv', {}));
+    if (AUTO.length) { const pts = autoPts(); for (const k in pts) lv[k] = Math.max(lv[k] || 0, lvOf(pts[k])); PTS = pts; }
+    return lv;
+  };
+  let PTS = {};
   document.getElementById('wd').innerHTML = '<span></span>' + ['월', '', '수', '', '금', '', '일'].map((d) => `<span>${d}</span>`).join('');
   function render() {
     const lv = data(), today = PD.sod(new Date());
@@ -49,7 +68,7 @@
       html += `<span class="mo">${d0.getMonth() !== lastM ? (d0.getMonth() + 1) + '월' : ''}</span>`; lastM = d0.getMonth();
       for (let i = 0; i < 7; i++) {
         const d = new Date(d0); d.setDate(d.getDate() + i); const k = PD.ymd(d), l = lv[k] || 0;
-        html += `<span class="c l${l} ${+d === +today ? 'today' : ''} ${d > today ? 'fut' : ''}" data-k="${k}" title="${d.getMonth() + 1}/${d.getDate()}"></span>`;
+        html += `<span class="c l${l} ${+d === +today ? 'today' : ''} ${d > today ? 'fut' : ''}" data-k="${k}" title="${d.getMonth() + 1}/${d.getDate()}${PTS[k] ? ' · 공부 ' + PTS[k] + '점' : ''}"></span>`;
       }
     }
     document.getElementById('grid').innerHTML = html;
@@ -58,7 +77,8 @@
     const total = Object.values(lv).filter(Boolean).length;
     document.getElementById('sub').innerHTML = `공부한 날 <b>${total}일</b> · 연속 <b>${streak}일</b> ${streak >= 3 ? '🔥' : ''}`;
   }
-  document.getElementById('grid').onclick = (e) => { const c = e.target.closest('.c'); if (!c || c.classList.contains('fut')) return; const lv = data(); const n = ((lv[c.dataset.k] || 0) + 1) % 5; if (n) lv[c.dataset.k] = n; else delete lv[c.dataset.k]; PD.store.set('lv', lv); if (n === 4) PD.burst(e.clientX, e.clientY, 8); render(); };
+  document.getElementById('grid').onclick = (e) => { const c = e.target.closest('.c'); if (!c || c.classList.contains('fut')) return; const lv = PD.store.get('lv', {}); const n = ((lv[c.dataset.k] || 0) + 1) % 5; if (n) lv[c.dataset.k] = n; else delete lv[c.dataset.k]; PD.store.set('lv', lv); if (n === 4) PD.burst(e.clientX, e.clientY, 8); render(); };
+  if (AUTO.length) { document.querySelector('.leg').lastChild.textContent = ' 많이 · 위젯 기록으로 자동 칠해져요'; window.addEventListener('storage', render); setInterval(render, 30000); }
   render();
 })();
 </script>

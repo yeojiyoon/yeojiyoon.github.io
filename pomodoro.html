@@ -95,7 +95,7 @@
   }
   function finish(manual) {
     if (st.mode === 'focus') {
-      if (!manual) { const t = today(); t.n++; t.m += MIN.focus; PD.store.set('today', t); }
+      if (!manual) { const t = today(); t.n++; t.m += MIN.focus; PD.store.set('today', t); const h = PD.store.get('hist', {}); h[t.d] = t.n; PD.store.set('hist', h); }
       st.round = (st.round + 1) % ROUNDS;
       setMode(st.round === 0 ? 'long' : 'short', AUTO && !manual);
     } else setMode('focus', AUTO && !manual);
