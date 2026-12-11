@@ -197,7 +197,7 @@
   function levelOf(exp) { let lv = 1, left = exp; while (left >= need(lv)) { left -= need(lv); lv++; } return { lv, cur: left, next: need(lv) }; }
   const RANKS = [[1, '새싹 모험가'], [3, '견습 탐험가'], [5, '수습 마법사'], [8, '숙련 모험가'], [12, '베테랑 기사'], [16, '대마법사'], [20, '전설의 용사'], [30, '살아있는 전설']];
   const rankOf = (lv) => RANKS.filter(([l]) => lv >= l).pop()[1];
-  const FORTUNES = ['오늘은 미뤄 둔 퀘스트를 깨기 좋은 날 ✧', '작은 퀘스트 3개가 큰 보스보다 강해요', '물 한 잔 마시면 집중력 +5', '숨겨진 보물이 메모장에 있을지도?', '오늘의 행운 아이템: 형광펜 🖍', '쉬는 것도 레벨업의 일부예요', '첫 퀘스트를 깨면 콤보 보너스!', '오늘은 정리 운이 좋아요. 폴더를 정리해 볼까?', '동료(친구)에게 연락하면 호감도 +10', '어려운 보스는 작게 쪼개서 공략해요'];
+  const FORTUNES = ['오늘은 미뤄 둔 퀘스트를 깨기 좋은 날 ✧', '작은 퀘스트 3개가 큰 보스보다 강해요', '물 한 잔 마시면 집중력 +5', '숨겨진 보물이 메모장에 있을지도?', '오늘의 행운 아이템: 형광펜', '쉬는 것도 레벨업의 일부예요', '첫 퀘스트를 깨면 콤보 보너스!', '오늘은 정리 운이 좋아요. 폴더를 정리해 볼까?', '동료(친구)에게 연락하면 호감도 +10', '어려운 보스는 작게 쪼개서 공략해요'];
   const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
   let G = null, tab = P('tab', 'status'), showDone = false, chapOpen = {};
