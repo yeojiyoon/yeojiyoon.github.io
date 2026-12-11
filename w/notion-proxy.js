@@ -11,6 +11,8 @@ const ALLOW = [
   ['PATCH', /^\/v1\/pages\/[0-9a-f-]{32,36}$/],
   ['POST', /^\/v1\/search$/],
   ['POST', /^\/v1\/pages$/],
+  ['GET', /^\/v1\/blocks\/[0-9a-f-]{32,36}\/children$/],
+  ['PATCH', /^\/v1\/blocks\/[0-9a-f-]{32,36}$/],
 ];
 
 const CORS = {

@@ -120,6 +120,37 @@
   .props { margin-top: 6px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; max-height: 190px; overflow: auto; font-size: 11.5px; }
   .props b { font-weight: normal; color: var(--muted); white-space: nowrap; }
   .props span { word-break: break-all; }
+  /* 미리보기 창 (페이지 안의 작은 페이지) */
+  .peek { position: absolute; inset: 34px 14px 12px; z-index: 5; display: flex; flex-direction: column; background: var(--face); border: 2px solid var(--frame); border-radius: 10px 10px 7px 7px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--frame) 45%, transparent); overflow: hidden; animation: pk .16s ease-out; }
+  @keyframes pk { from { transform: scale(.96); opacity: 0; } }
+  .peek .tb { height: 25px; }
+  .peek .pbar { flex: none; display: flex; gap: 4px; align-items: center; padding: 4px 6px; background: var(--bg); border-bottom: 1.5px solid color-mix(in srgb, var(--frame) 40%, transparent); flex-wrap: wrap; }
+  .peek .pbar .btn { height: 22px; font-size: 11px; }
+  .peek .pbody { flex: 1; min-height: 0; overflow: auto; background: #fff; padding: 12px 16px 18px; line-height: 1.65; font-size: 12.5px; }
+  html.dark .peek .pbody { background: color-mix(in srgb, var(--bg) 85%, #000); }
+  .peek .pbody::-webkit-scrollbar { width: 12px; } .peek .pbody::-webkit-scrollbar-thumb { background: var(--a2); border: 2px solid var(--frame); border-radius: 6px; } .peek .pbody::-webkit-scrollbar-track { background: var(--soft); }
+  .pg-ic { font-size: 30px; line-height: 1; }
+  .pg-t { font-size: 18px; margin: 4px 0 8px; color: var(--deep); word-break: break-all; }
+  .pg-props { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 11.5px; padding: 6px 0 10px; margin-bottom: 8px; border-bottom: 1.5px dotted color-mix(in srgb, var(--frame) 40%, transparent); }
+  .pg-props b { font-weight: normal; color: var(--muted); white-space: nowrap; }
+  .pbody h1, .pbody h2, .pbody h3 { font-weight: normal; color: var(--deep); margin: 14px 0 4px; line-height: 1.35; }
+  .pbody h1 { font-size: 17px; } .pbody h2 { font-size: 15px; } .pbody h3 { font-size: 13.5px; }
+  .pbody p { margin: 3px 0; min-height: 1em; word-break: break-word; }
+  .pbody ul, .pbody ol { margin: 2px 0; padding-left: 20px; }
+  .pbody li { margin: 1px 0; }
+  .pbody .td { display: flex; gap: 6px; align-items: flex-start; margin: 2px 0; } .pbody .td .ck { margin-top: 3px; } .pbody .td.y > span:last-child { text-decoration: line-through; color: var(--muted); }
+  .pbody blockquote { margin: 6px 0; padding: 2px 10px; border-left: 3px solid var(--a); }
+  .pbody .co { display: flex; gap: 8px; margin: 6px 0; padding: 8px 10px; border-radius: 6px; background: var(--soft); border: 1px solid color-mix(in srgb, var(--frame) 25%, transparent); }
+  .pbody .co > div { flex: 1; min-width: 0; }
+  .pbody hr { border: 0; border-top: 1.5px dashed color-mix(in srgb, var(--frame) 45%, transparent); margin: 10px 0; }
+  .pbody pre { background: var(--soft); border: 1px solid color-mix(in srgb, var(--frame) 30%, transparent); border-radius: 6px; padding: 8px; overflow: auto; font: 11px/1.45 'GalmuriMono11', ui-monospace, monospace; }
+  .pbody code { background: var(--soft); border-radius: 3px; padding: 0 3px; font-family: 'GalmuriMono11', ui-monospace, monospace; font-size: 11px; }
+  .pbody img { max-width: 100%; border-radius: 6px; border: 1.5px solid var(--frame); margin: 4px 0; display: block; }
+  .pbody details { margin: 2px 0; } .pbody summary { cursor: pointer; }
+  .pbody .cols { display: flex; gap: 12px; } .pbody .cols > div { flex: 1; min-width: 0; }
+  .pbody a { color: var(--deep); }
+  .pbody .sub { display: inline-flex; gap: 5px; align-items: center; padding: 2px 8px; border-radius: 6px; background: var(--soft); border: 1px solid color-mix(in srgb, var(--frame) 25%, transparent); margin: 2px 0; }
+  .pbody .muted { color: var(--muted); font-size: 11px; }
   .loading { position: absolute; inset: 0; display: grid; place-items: center; z-index: 4; pointer-events: none; }
   .loading .box { background: var(--face); border: 2px solid var(--frame); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; align-items: center; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 45%, transparent); }
   .loading .bar { width: 130px; }
@@ -366,8 +397,100 @@
       $('win').appendChild(d);
     });
   }
-  const OPEN = P('open', 'app');
+  const OPEN = P('open', 'peek');
+  // ---------- 미리보기 창: 페이지 내용을 API로 불러와 위젯 안에 띄워요 ----------
+  const NC = { gray: '#9b9a97', brown: '#a87b5e', orange: '#e0883d', yellow: '#cf9f2f', green: '#4d9f6e', blue: '#3e85c9', purple: '#9065c4', pink: '#d4508d', red: '#d9534f' };
+  function rt(a) {
+    return (a || []).map((t) => {
+      let x = esc(t.plain_text).replace(/\n/g, '<br>'); const n = t.annotations || {};
+      if (t.type === 'equation') x = `<code>${x}</code>`;
+      if (n.code) x = `<code>${x}</code>`; if (n.bold) x = `<b>${x}</b>`; if (n.italic) x = `<i>${x}</i>`; if (n.strikethrough) x = `<s>${x}</s>`; if (n.underline) x = `<u>${x}</u>`;
+      if (n.color && n.color !== 'default') { const [c, bg] = n.color.split('_'); x = bg ? `<span style="background:color-mix(in srgb, ${NC[c] || c} 22%, transparent)">${x}</span>` : `<span style="color:${NC[c] || c}">${x}</span>`; }
+      const href = t.href || (t.text && t.text.link && t.text.link.url);
+      if (href) x = `<a href="${esc(href)}" target="_blank" rel="noopener">${x}</a>`;
+      return x;
+    }).join('');
+  }
+  async function kids(id, depth, budget) {
+    let out = [], cur;
+    for (let i = 0; i < 3; i++) {
+      const r = await api('GET', `/v1/blocks/${id}/children?page_size=100${cur ? '&start_cursor=' + cur : ''}`);
+      out = out.concat(r.results || []); if (!r.has_more) break; cur = r.next_cursor;
+    }
+    if (depth > 0) for (const b of out) if (b.has_children && budget.n-- > 0 && !['child_page', 'child_database'].includes(b.type)) b._kids = await kids(b.id, depth - 1, budget);
+    return out;
+  }
+  function blocks(list) {
+    let h = '', i = 0;
+    while (i < list.length) {
+      const b = list[i];
+      if (b.type === 'bulleted_list_item' || b.type === 'numbered_list_item') {
+        const tag = b.type === 'bulleted_list_item' ? 'ul' : 'ol'; h += `<${tag}>`;
+        while (i < list.length && list[i].type === b.type) { const x = list[i]; h += `<li>${rt(x[x.type].rich_text)}${x._kids ? blocks(x._kids) : ''}</li>`; i++; }
+        h += `</${tag}>`; continue;
+      }
+      h += block(b); i++;
+    }
+    return h;
+  }
+  function block(b) {
+    const v = b[b.type] || {}, k = b._kids ? blocks(b._kids) : '';
+    switch (b.type) {
+      case 'paragraph': return `<p>${rt(v.rich_text)}</p>${k ? `<div style="padding-left:16px">${k}</div>` : ''}`;
+      case 'heading_1': case 'heading_2': case 'heading_3': { const t = 'h' + b.type.slice(-1); return v.is_toggleable ? `<details><summary><${t} style="display:inline">${rt(v.rich_text)}</${t}></summary>${k}</details>` : `<${t}>${rt(v.rich_text)}</${t}>`; }
+      case 'to_do': return `<div class="td ${v.checked ? 'y' : ''}"><span class="ck ${v.checked ? 'y' : ''} ${canEdit() ? 'ed' : ''}" data-todo="${b.id}"></span><span>${rt(v.rich_text)}${k}</span></div>`;
+      case 'toggle': return `<details><summary>${rt(v.rich_text)}</summary><div style="padding-left:14px">${k || (b.has_children ? '<span class="muted">…</span>' : '')}</div></details>`;
+      case 'quote': return `<blockquote>${rt(v.rich_text)}${k}</blockquote>`;
+      case 'callout': return `<div class="co"><span>${v.icon && v.icon.type === 'emoji' ? esc(v.icon.emoji) : '💡'}</span><div>${rt(v.rich_text)}${k}</div></div>`;
+      case 'divider': return '<hr>';
+      case 'code': return `<pre>${esc((v.rich_text || []).map((t) => t.plain_text).join(''))}</pre>`;
+      case 'equation': return `<p><code>${esc(v.expression || '')}</code></p>`;
+      case 'image': { const u = v.type === 'external' ? v.external.url : v.file && v.file.url; return u ? `<img src="${esc(u)}" alt="" loading="lazy">${v.caption && v.caption.length ? `<div class="muted">${rt(v.caption)}</div>` : ''}` : ''; }
+      case 'bookmark': case 'embed': case 'link_preview': return v.url ? `<p>🔗 <a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.url)}</a></p>` : '';
+      case 'child_page': return `<div class="sub">📄 ${esc(v.title || '하위 페이지')}</div>`;
+      case 'child_database': return `<div class="sub">🗂 ${esc(v.title || '데이터베이스')}</div>`;
+      case 'column_list': return `<div class="cols">${(b._kids || []).map((c) => `<div>${c._kids ? blocks(c._kids) : ''}</div>`).join('')}</div>`;
+      case 'column': return k;
+      case 'table': return `<div class="sub">📊 표 · 노션에서 볼 수 있어요</div>`;
+      case 'file': case 'pdf': case 'video': case 'audio': return `<div class="sub">📎 ${esc(b.type)}</div>`;
+      case 'synced_block': return k;
+      default: return '';
+    }
+  }
+  const DEMO_BODY = (it) => `<h2>✧ ${esc(it.title)}</h2><p>여기는 <b>미리보기 창</b>이에요. 내 DB를 연결하면 누른 페이지의 내용이 이 창에 그대로 떠요.</p><div class="co"><span>💡</span><div>제목 · 목록 · 할 일 · 콜아웃 · 인용 · 코드 · 이미지 · 토글을 보여 줘요.</div></div><ul><li>정의를 내 말로 쓰기</li><li>수식 한 줄 유도하기</li></ul><div class="td y"><span class="ck y"></span><span>개념 정리</span></div><div class="td"><span class="ck"></span><span>복습하기</span></div><blockquote>천천히, 꾸준히 ✧</blockquote>`;
+  async function peek(it) {
+    closeMenu(); document.querySelectorAll('.peek').forEach((x) => x.remove());
+    const w = document.createElement('div'); w.className = 'peek';
+    w.innerHTML = `<div class="tb"><span class="ico">📝</span><span class="ttl"></span><button class="wb" data-pk="max" title="크게">□</button><button class="wb x" data-pk="close" title="닫기">♥</button></div>
+      <div class="pbar"><button class="btn" data-pk="app">📂 노션 앱에서 열기</button><button class="btn" data-pk="web">🌐 브라우저</button><button class="btn" data-pk="copy">🔗 링크 복사</button><button class="btn" data-pk="reload">↻</button></div>
+      <div class="pbody"></div>`;
+    w.querySelector('.ttl').textContent = `${it.title || '제목 없음'} - 메모장`;
+    const head = () => {
+      const rows = []; if (S.cat) rows.push(['📁 ' + S.cat.name, it.cats.join(', ') || '분류 없음']);
+      S.checks.forEach((c) => rows.push(['♥ ' + c, it.ck[c] ? '♥ 완료' : '♡ 아직']));
+      Object.entries(it.pv || {}).forEach(([k, v]) => { if ((!S.cat || k !== S.cat.name) && !S.checks.includes(k)) rows.push([k, v]); });
+      return `${it.icon ? `<div class="pg-ic">${esc(it.icon)}</div>` : ''}<div class="pg-t">${esc(it.title || '제목 없음')}</div>${rows.length ? `<div class="pg-props">${rows.map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}</div>` : ''}`;
+    };
+    const body = w.querySelector('.pbody');
+    const load = async () => {
+      if (S.demo || !it.url) { body.innerHTML = head() + DEMO_BODY(it); return; }
+      body.innerHTML = head() + '<p class="muted">💾 페이지 불러오는 중…</p>';
+      try { const bl = await kids(it.id, 2, { n: 25 }); body.innerHTML = head() + (bl.length ? blocks(bl) : '<p class="muted">✧ 아직 비어 있는 페이지예요</p>'); }
+      catch (e) { body.innerHTML = head() + `<p class="muted">⚠️ 내용을 불러오지 못했어요. ${e.status === 404 ? '이 페이지에 통합이 연결돼 있는지 확인해 주세요.' : esc(e.message)}</p>`; }
+    };
+    w.addEventListener('click', async (e) => {
+      const td = e.target.closest('[data-todo].ed');
+      if (td) { const on = !td.classList.contains('y'); td.classList.toggle('y', on); td.parentElement.classList.toggle('y', on); if (!S.demo) { try { await api('PATCH', '/v1/blocks/' + td.dataset.todo, { to_do: { checked: on } }); } catch (er) { td.classList.toggle('y', !on); td.parentElement.classList.toggle('y', !on); dialog('저장 실패', errMsg(er)); } } return; }
+      const b = e.target.closest('[data-pk]'); if (!b) return;
+      const a = b.dataset.pk;
+      if (a === 'close') w.remove();
+      if (a === 'max') { const big = w.style.inset === '0px'; w.style.inset = big ? '' : '0px'; w.style.borderRadius = big ? '' : '0'; }
+      if (a === 'app') openPage(it, 'app'); if (a === 'web') openPage(it, 'web'); if (a === 'copy') copyLink(it); if (a === 'reload') load();
+    });
+    $('win').appendChild(w); load();
+  }
   function openPage(it, how = OPEN) {
+    if (how === 'peek') return peek(it);
     if (!it.url) { dialog('미리보기', '내 DB를 연결하면 누른 파일의 노션 페이지가 열려요 ✧', '📄'); return; }
     if (how === 'web') { window.open(it.url, '_blank', 'noopener'); return; }
     // 노션 앱 링크(notion://)를 노션 앱에 넘겨요.
@@ -459,7 +582,7 @@
     if (fileEl) {
       const it = S.items.find((i) => i.id === fileEl.dataset.id); if (!it) return;
       sel = it.id; render();
-      menu(x, y, [{ i: '📂', t: '<b>노션 앱에서 열기</b>', f: () => openPage(it, 'app') }, { i: '🌐', t: '브라우저에서 열기', f: () => openPage(it, 'web') }, { i: '🔗', t: '링크 복사', off: !it.url, f: () => copyLink(it) }, '-',
+      menu(x, y, [{ i: '📝', t: '<b>미리보기 창</b>', k: 'Enter', f: () => peek(it) }, { i: '📂', t: '노션 앱에서 열기', f: () => openPage(it, 'app') }, { i: '🌐', t: '브라우저에서 열기', f: () => openPage(it, 'web') }, { i: '🔗', t: '링크 복사', off: !it.url, f: () => copyLink(it) }, '-',
         { i: '✏️', t: '이름 바꾸기', k: 'F2', off: ro, f: () => renameItem(it) }, { i: '🗑️', t: '삭제', k: 'Del', off: ro, f: () => deleteItem(it) }, '-',
         { i: '📄', t: '새 파일', off: ro, f: () => newItem(path) }, { i: 'ℹ️', t: '속성', f: () => propsOf(it) }]);
     } else if (folEl && folEl.dataset.go !== 'root' && folEl.dataset.go !== ALL) {
