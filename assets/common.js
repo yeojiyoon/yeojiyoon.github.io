@@ -375,14 +375,18 @@
     star: '<svg viewBox="0 0 16 16"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>',
     menu: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   };
+  const Y2K_FLOPPY = (() => { const m = ['kkkkkkkkkkk.', 'kalllklllakk', 'kalllklllaak', 'kalllllllaak', 'kaaaaaaaaaak', 'kaaaaaaaaaak', 'kawwwwwwwwak', 'kawkkkkkkwak', 'kawwwwwwwwak', 'kawkkkkkkwak', 'kawwwwwwwwak', 'kkkkkkkkkkkk'];
+    const C = { k: 'var(--y-frame)', a: 'var(--accent)', l: 'var(--y-a2)', w: '#fff' }; let r = '';
+    m.forEach((row, y) => { let x = 0; while (x < row.length) { const ch = row[x]; if (ch === '.') { x++; continue; } let e = x; while (row[e + 1] === ch) e++; r += `<rect x="${x}" y="${y}" width="${e - x + 1}" height="1" fill="${C[ch]}"/>`; x = e + 1; } });
+    return `<svg class="y2-px" viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; })();
   function buildY2K(card) {
     const [fav, nm] = MC_NAMES[widgetName] || ['💾', widgetName];
     const c = document.createElement('div');
     c.className = 'y2-chrome';
     c.innerHTML = `<div class="y2-tb"><span class="y2-ico"></span><span class="y2-ttl"></span><i>‒</i><i>□</i><i class="y2-x">♥</i></div>
       <div class="y2-menu"><span>파일(<u>F</u>)</span><span>편집(<u>E</u>)</span><span>보기(<u>V</u>)</span><span>도움말(<u>H</u>)</span></div>
-      <div class="y2-addr"><b>주소(D)</b><span class="y2-box">💾 C:\\pinkdiary\\<span class="u"></span></span></div>`;
-    c.querySelector('.y2-ico').textContent = fav;
+      <div class="y2-addr"><b>주소(D)</b><span class="y2-box">${Y2K_FLOPPY}&nbsp;C:\\pinkdiary\\<span class="u"></span></span></div>`;
+    c.querySelector('.y2-ico').innerHTML = Y2K_FLOPPY;
     c.querySelector('.y2-ttl').textContent = `✧ ${PD._tabTitle || nm} ✧`;
     c.querySelector('.u').textContent = nm;
     card.prepend(c);

@@ -270,3 +270,6 @@ html.skin-y2k .scroll::-webkit-scrollbar { width: 11px; }
 html.skin-y2k .scroll::-webkit-scrollbar-track { background: var(--accent-faint); }
 html.skin-y2k .scroll::-webkit-scrollbar-thumb { background: var(--y-a2); border: 2px solid var(--y-frame); border-radius: 6px; }
 html.skin-y2k input[type=checkbox] { accent-color: var(--accent); }
+html.skin-y2k .y2-ico { display: grid; place-items: center; }
+html.skin-y2k .y2-ico .y2-px { filter: drop-shadow(0 1px 0 var(--y-deep)); }
+html.skin-y2k .y2-box .y2-px { flex: none; }
