@@ -48,6 +48,22 @@
   .msg.show { display: block; }
   .msg.ok { border-style: solid; background: color-mix(in srgb, #9be3bf 30%, #fff); border-color: #4fb487; }
   .msg.err { border-style: solid; background: color-mix(in srgb, #ff9a9a 25%, #fff); border-color: #e0607a; }
+  .dbbox { display: none; margin-top: 10px; border: 2px solid var(--frame); border-radius: 8px; overflow: hidden; background: #fff; }
+  .dbbox.show { display: block; }
+  .dbhead { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: linear-gradient(180deg, #fff, var(--a2)); border-bottom: 1.5px solid var(--frame); color: var(--deep); }
+  .dbhead span { flex: 1; }
+  .dbsearch { display: flex; align-items: center; gap: 3px; height: 24px; padding: 0 8px; border: 1.5px solid var(--frame); border-radius: 12px; background: #fff; }
+  .dbsearch input { border: 0; outline: 0; width: 120px; background: transparent; }
+  .dblist { max-height: 220px; overflow: auto; background-image: radial-gradient(color-mix(in srgb, var(--a2) 70%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; }
+  .dbi { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); cursor: pointer; }
+  .dbi:hover { background: color-mix(in srgb, var(--a2) 55%, transparent); }
+  .dbi.on { background: var(--a); color: #fff; text-shadow: 0 1px 0 var(--deep); }
+  .dbi .ic { width: 22px; text-align: center; font-size: 16px; }
+  .dbi .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dbi .sub { font-size: 11px; opacity: .7; white-space: nowrap; }
+  .dbempty { padding: 16px; text-align: center; color: var(--muted); }
+  .manual { margin-top: 8px; }
+  .manual summary { cursor: pointer; color: var(--muted); font-size: 12px; }
   .props { display: none; margin-top: 10px; padding: 10px; border-radius: 8px; background: #fff; border: 1.5px solid color-mix(in srgb, var(--frame) 50%, transparent); }
   .props.show { display: block; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -118,8 +134,15 @@
       <div class="step"><div class="num">4</div><div style="flex:1;min-width:0">
         <div class="field" id="proxyField"><label>워커 주소 <small>· 3단계에서 복사한 주소</small></label><input class="inp" id="proxy" placeholder="https://pink-folder.내계정.workers.dev"></div>
         <div class="field"><label>노션 API 키 <small>· ntn_ 로 시작하는 내부 통합 시크릿</small></label><div class="row"><input class="inp" id="token" type="password" placeholder="ntn_…" autocomplete="off"><button class="btn" id="eye">👁</button></div></div>
-        <div class="field"><label>DB 링크 <small>· DB 페이지 주소를 그대로 붙여 넣어도 돼요</small></label><input class="inp" id="db" placeholder="https://www.notion.so/…?v=…"></div>
-        <div class="row"><button class="btn main" id="test">♥ 연결 테스트</button><span class="muted">성공하면 아래에 카테고리 · 체크박스 선택이 나와요</span></div>
+        <div class="row"><button class="btn main" id="list">📂 내 DB 목록 불러오기</button><span class="muted">API 키를 넣고 눌러요 · 통합을 연결한 DB만 보여요</span></div>
+        <div class="dbbox" id="dbbox">
+          <div class="dbhead"><span>💾 C:\Notion\</span><label class="dbsearch">🔍<input id="dbq" placeholder="DB 이름 찾기…"></label></div>
+          <div class="dblist" id="dblist"></div>
+        </div>
+        <details class="manual" id="manual"><summary>목록에 없나요? DB 링크로 직접 넣기</summary>
+          <div class="field"><input class="inp" id="db" placeholder="https://www.notion.so/…?v=…"></div>
+          <div class="row"><button class="btn" id="test">♥ 이 링크로 연결</button></div>
+        </details>
         <div class="msg" id="msg"></div>
         <div class="props" id="props">
           <div class="field"><label>📁 폴더로 나눌 카테고리 <small>· 선택 · 상태 · 다중 선택 속성</small></label><select class="inp" id="cat"></select></div>
@@ -207,12 +230,48 @@
   const proxy = () => (HOSTED ? location.origin + '/api' : $('proxy').value.trim().replace(/\/+$/, ''));
   function msg(type, html) { const m = $('msg'); m.className = 'msg show ' + type; m.innerHTML = html; }
 
+  function showErr(e) {
+    if (e.net) msg('err', HOSTED ? '서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '워커에 연결하지 못했어요. 워커 주소가 맞는지, 코드를 붙여 넣고 <b>배포</b>했는지 확인해 주세요.');
+    else if (e.status === 401) msg('err', 'API 키가 맞지 않아요. <b>ntn_</b>로 시작하는 내부 통합 시크릿을 다시 복사해 주세요.');
+    else if (e.status === 404 || e.code === 'object_not_found') msg('err', 'DB를 찾을 수 없어요. DB 페이지 <kbd>•••</kbd> → <b>연결</b>에서 내 통합을 추가했는지 확인해 주세요.');
+    else msg('err', '오류: ' + esc(e.message));
+  }
   async function api(method, p, body) {
     const h = { 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json' };
     if ($('token').value.trim()) h.Authorization = 'Bearer ' + $('token').value.trim();
     let r; try { r = await fetch(proxy() + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); } catch (e) { throw Object.assign(new Error('net'), { net: 1 }); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.message || r.status), { status: r.status, code: j.code }); return j;
   }
+  let DBS = [], pickedDb = '';
+  const plainT = (a) => (a || []).map((t) => t.plain_text).join('');
+  function renderDbs() {
+    const q = $('dbq').value.trim().toLowerCase();
+    const list = DBS.filter((d) => !q || d.title.toLowerCase().includes(q));
+    $('dblist').innerHTML = list.length ? list.map((d) => `<div class="dbi ${d.db === pickedDb ? 'on' : ''}" data-db="${d.db}"><span class="ic">${esc(d.icon || '🗂')}</span><span class="t">${esc(d.title || '제목 없는 DB')}</span><span class="sub">${d.props}개 속성</span></div>`).join('') : `<div class="dbempty">${DBS.length ? '🔍 찾는 DB가 없어요' : '📂 보이는 DB가 없어요<br>DB 페이지 ••• → 연결에서 내 통합을 추가했는지 확인해 주세요 (반영까지 몇 분 걸릴 수 있어요)'}</div>`;
+  }
+  $('list').onclick = async () => {
+    if (!$('token').value.trim()) return msg('err', '먼저 <b>API 키</b>를 넣어 주세요.');
+    if (!HOSTED && !proxy()) return msg('err', '먼저 <b>워커 주소</b>를 넣어 주세요.');
+    msg('', '💾 DB를 찾는 중…');
+    try {
+      DBS = []; let cursor;
+      for (let i = 0; i < 5; i++) {
+        const r = await api('POST', '/v1/search', Object.assign({ filter: { property: 'object', value: 'data_source' }, page_size: 100 }, cursor ? { start_cursor: cursor } : {}));
+        for (const d of r.results || []) {
+          if (d.in_trash || d.archived) continue;
+          const db = ((d.parent && d.parent.database_id) || d.id).replace(/-/g, '');
+          if (DBS.some((x) => x.db === db)) continue;
+          DBS.push({ db, title: plainT(d.title), icon: d.icon && d.icon.type === 'emoji' ? d.icon.emoji : '', props: Object.keys(d.properties || {}).length });
+        }
+        if (!r.has_more) break; cursor = r.next_cursor;
+      }
+      DBS.sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+      $('dbbox').classList.add('show'); renderDbs();
+      msg('ok', `✧ DB ${DBS.length}개를 찾았어요. 위젯으로 만들 DB를 눌러 주세요.`);
+    } catch (e) { showErr(e); }
+  };
+  $('dbq').oninput = renderDbs;
+  $('dblist').onclick = (e) => { const it = e.target.closest('.dbi'); if (!it) return; pickedDb = it.dataset.db; $('db').value = pickedDb; renderDbs(); $('test').click(); };
   $('test').onclick = async () => {
     if (!HOSTED && !/^https:\/\//.test(proxy()) && !/^http:\/\/(localhost|127\.)/.test(proxy())) return msg('err', '워커 주소를 <b>https://</b> 로 시작하게 넣어 주세요.');
     if (!dbId()) return msg('err', 'DB 링크에서 DB ID를 찾지 못했어요. 노션 DB 페이지 주소를 그대로 붙여 넣어 주세요.');
@@ -237,10 +296,7 @@
       update();
     } catch (e) {
       schema = null; $('props').classList.remove('show');
-      if (e.net) msg('err', HOSTED ? '서버에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '워커에 연결하지 못했어요. 워커 주소가 맞는지, 코드를 붙여 넣고 <b>배포</b>했는지 확인해 주세요.');
-      else if (e.status === 401) msg('err', 'API 키가 맞지 않아요. <b>ntn_</b>로 시작하는 내부 통합 시크릿을 다시 복사해 주세요.');
-      else if (e.status === 404 || e.code === 'object_not_found') msg('err', 'DB를 찾을 수 없어요. DB 페이지 <kbd>•••</kbd> → <b>연결</b>에서 내 통합을 추가했는지 확인해 주세요.');
-      else msg('err', '오류: ' + esc(e.message));
+      showErr(e);
       update();
     }
   };
@@ -281,12 +337,12 @@
     $('custom').classList.toggle('show', theme === 'custom');
     const pv = build(true);
     if (pv !== lastPv) { lastPv = pv; $('pv').src = pv; }
-    $('out').value = schema ? build(false) : '(4단계에서 연결 테스트에 성공하면 내 DB 링크가 만들어져요. 지금은 미리보기용 링크예요)\n' + build(false);
+    $('out').value = schema ? build(false) : '(위에서 내 DB를 고르면 내 위젯 링크가 만들어져요. 지금은 미리보기용 링크예요)\n' + build(false);
     const s = { theme, proxy: $('proxy').value, db: $('db').value, font: $('font').value, title: $('title').value, view: $('view').value, fold: $('fold').value, edit: $('edit').checked, cat: $('cat').value || saved.cat, checks: schema ? [...$('checks').querySelectorAll('input:checked')].map((i) => i.value).join(',') : saved.checks, col: ['c1', 'c2', 'c3', 'c4'].map((id) => $(id).value.slice(1)).join(',') };
     try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) {}
   }
   function copy(text, el) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => { el.textContent = '✧ 복사했어요!'; }).catch(() => { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); el.textContent = '✧ 복사했어요!'; }); setTimeout(() => (el.textContent = ''), 2200); }
-  $('copy').onclick = () => { if (!schema) { $('copyMsg').textContent = '먼저 연결 테스트를 해 주세요'; return; } copy(build(false), $('copyMsg')); };
+  $('copy').onclick = () => { if (!schema) { $('copyMsg').textContent = '먼저 내 DB를 골라 주세요'; return; } copy(build(false), $('copyMsg')); };
   $('open').onclick = () => window.open(schema ? build(false) : build(true), '_blank');
   update();
 })();

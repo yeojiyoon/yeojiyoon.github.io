@@ -9,6 +9,7 @@ const ALLOW = [
   ['GET', /^\/v1\/data_sources\/[0-9a-f-]{32,36}$/],
   ['POST', /^\/v1\/data_sources\/[0-9a-f-]{32,36}\/query$/],
   ['PATCH', /^\/v1\/pages\/[0-9a-f-]{32,36}$/],
+  ['POST', /^\/v1\/search$/],
 ];
 
 const CORS = {
