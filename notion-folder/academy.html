@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAGIC ACADEMY</title>
+<!-- 마법학교 RPG 다이어리 위젯
+     mode=profile|status|npc|attend|clock|calendar|quest|focus|dex|shop|ledger|tarot|diary|badge
+     student=학생DB quest=과제DB diary=일지DB bag=가방DB shop=상점DB ledger=가계부DB  t=API키  edit=1  demo=1
+     theme=star|crimson|emerald|sapphire|parchment  col=테두리,배경,글자,강조(hex)  font=galmuri|neodgm  npc=NPC이름  budget=월예산  proxy= -->
+<script src="academy-art.js"></script>
+<style>
+  :root { --f1: #f2c35b; --wood: #2a2052; --ink: #f3ecff; --acc: #ffd76a; --font: 'Galmuri11', system-ui, sans-serif; }
+  :root { --f2: color-mix(in srgb, var(--f1) 55%, #000); --wood2: color-mix(in srgb, var(--wood) 62%, #000); --dim: color-mix(in srgb, var(--ink) 62%, var(--wood)); --panel: color-mix(in srgb, var(--ink) 7%, transparent); --deep: color-mix(in srgb, var(--wood) 40%, #000); --hp: #ff6b7a; --mp: #6fb4ff; --ex: var(--acc); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: transparent; }
+  body { padding: 6px; font-family: var(--font); color: var(--ink); font-size: 12px; -webkit-font-smoothing: none; }
+  button, input, select { font: inherit; color: inherit; }
+  .win { position: relative; display: flex; flex-direction: column; background: linear-gradient(180deg, var(--wood), var(--wood2)); border: 3px solid var(--f1); outline: 3px solid var(--deep); box-shadow: inset 0 0 0 2px var(--f2), 4px 4px 0 3px rgba(0,0,0,.3); border-radius: 6px; overflow: hidden; margin: 3px; height: calc(100% - 6px); }
+  .win::before, .win::after { content: ''; position: absolute; width: 8px; height: 8px; background: var(--f1); box-shadow: 0 0 0 2px var(--deep); z-index: 3; top: 3px; }
+  .win::before { left: 3px; } .win::after { right: 3px; }
+  .hd { flex: none; display: flex; align-items: center; gap: 7px; padding: 8px 14px 6px; color: var(--acc); border-bottom: 2px solid color-mix(in srgb, var(--f2) 70%, transparent); }
+  .hd b { font-weight: normal; flex: 1; letter-spacing: .5px; }
+  .hd .sub { color: var(--dim); font-size: 10.5px; }
+  .bd { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; position: relative; }
+  .bd::-webkit-scrollbar { width: 8px; } .bd::-webkit-scrollbar-thumb { background: var(--f2); }
+  .px { flex: none; image-rendering: pixelated; }
+  .gbtn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 10px; border: 2px solid var(--f1); background: linear-gradient(180deg, color-mix(in srgb, var(--f1) 22%, var(--wood)), var(--wood2)); color: var(--ink); cursor: pointer; border-radius: 3px; box-shadow: 0 2px 0 var(--deep), inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent); white-space: nowrap; }
+  .gbtn:hover { color: var(--acc); } .gbtn:active { transform: translateY(2px); box-shadow: none; } .gbtn:disabled { opacity: .45; pointer-events: none; }
+  .gbtn.big { padding: 9px 18px; font-size: 14px; color: var(--acc); }
+  .gbtn.on { background: color-mix(in srgb, var(--f1) 45%, var(--wood)); color: var(--acc); }
+  .bar { position: relative; height: 10px; border: 2px solid var(--deep); background: var(--deep); box-shadow: 0 0 0 1px var(--f2); }
+  .bar i { display: block; height: 100%; background: var(--c, var(--ex)); box-shadow: inset 0 2px 0 rgba(255,255,255,.35); transition: width .5s; }
+  .lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin: 6px 0 2px; } .lbl b { font-weight: normal; color: var(--ink); }
+  .row { display: flex; gap: 5px; margin-top: 8px; align-items: center; }
+  .inp { min-width: 0; height: 28px; padding: 0 7px; border: 2px solid var(--f2); background: color-mix(in srgb, var(--deep) 70%, transparent); color: var(--ink); border-radius: 2px; outline: none; }
+  .inp:focus { border-color: var(--f1); }
+  .row .inp.grow { flex: 1; }
+  .empty { color: var(--dim); text-align: center; padding: 18px 6px; line-height: 1.8; }
+  .panel { border: 2px solid var(--f2); background: var(--panel); padding: 8px; }
+  .coin { display: inline-flex; align-items: center; gap: 3px; color: var(--acc); }
+  /* portrait */
+  .por { position: relative; border: 2px solid var(--f1); box-shadow: inset 0 0 0 2px var(--deep), 0 0 0 2px var(--deep); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--f1) 25%, transparent), transparent 70%), var(--panel); display: grid; place-items: center; overflow: hidden; }
+  .por img, .por canvas { width: 100%; height: 100%; object-fit: cover; } .por canvas { image-rendering: pixelated; }
+  .por .pet { position: absolute; right: 2px; bottom: 2px; }
+  .bob { animation: bob 1.8s ease-in-out infinite; } @keyframes bob { 50% { transform: translateY(-3px); } }
+  /* profile */
+  .pf { display: flex; gap: 10px; align-items: center; }
+  .pf .por { width: 72px; height: 72px; flex: none; }
+  .pf .nm { color: var(--acc); font-size: 14px; } .pf .hs { color: var(--dim); font-size: 10.5px; }
+  .pf .kv { display: flex; gap: 10px; margin-top: 6px; font-size: 11px; color: var(--dim); } .pf .kv b { font-weight: normal; color: var(--ink); }
+  /* status */
+  .st { display: grid; grid-template-columns: 108px 1fr; gap: 12px; }
+  .st .por { height: 108px; }
+  .st .nm { margin-top: 6px; text-align: center; color: var(--acc); } .st .cls { text-align: center; font-size: 10.5px; color: var(--dim); }
+  .lvrow { display: flex; align-items: baseline; gap: 8px; } .lvrow .lv { font-size: 20px; color: var(--acc); text-shadow: 2px 2px 0 var(--deep); } .lvrow .tt { color: var(--dim); font-size: 11px; }
+  .two { display: grid; grid-template-columns: 1fr 170px; gap: 14px; align-items: center; margin-top: 6px; }
+  .kvg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; font-size: 11px; }
+  .kvg span { display: flex; justify-content: space-between; gap: 4px; border-bottom: 1px dotted color-mix(in srgb, var(--f2) 60%, transparent); padding: 2px 0; white-space: nowrap; } .kvg b { font-weight: normal; color: var(--acc); }
+  .radar text { font-family: var(--font); font-size: 9px; fill: var(--ink); }
+  .eqs { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; } .eqs span { display: inline-flex; gap: 4px; align-items: center; padding: 2px 7px; border: 1.5px solid var(--f2); font-size: 10.5px; }
+  @media (max-width: 420px) { .st { grid-template-columns: 1fr; } .two { grid-template-columns: 1fr; } }
+  /* npc */
+  .npc { display: flex; gap: 10px; align-items: flex-start; }
+  .npc .face { flex: none; width: 72px; height: 72px; border: 2px solid var(--f1); box-shadow: 0 0 0 2px var(--deep); background: var(--panel); display: grid; place-items: center; }
+  .npc .who { color: var(--acc); margin-bottom: 4px; display: inline-block; padding: 0 8px; border: 1.5px solid var(--f2); background: var(--deep); }
+  .say { min-height: 64px; line-height: 1.75; white-space: pre-wrap; cursor: pointer; }
+  .say .cur { display: inline-block; animation: blink .6s steps(2) infinite; color: var(--acc); } @keyframes blink { 50% { opacity: 0; } }
+  .opts { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; opacity: 0; transition: opacity .25s; } .opts.show { opacity: 1; }
+  .opt { position: relative; display: flex; align-items: center; gap: 7px; padding: 7px 10px 7px 26px; border: 2px solid var(--f2); background: linear-gradient(180deg, color-mix(in srgb, var(--f1) 12%, var(--wood)), var(--wood2)); color: var(--ink); cursor: pointer; text-align: left; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 8%, transparent), 0 2px 0 var(--deep); }
+  .opt::before { content: ''; position: absolute; left: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; background: var(--f2); transform: rotate(45deg); }
+  .opt:hover, .opt:focus { border-color: var(--f1); color: var(--acc); outline: none; background: linear-gradient(180deg, color-mix(in srgb, var(--f1) 28%, var(--wood)), var(--wood2)); }
+  .opt:hover::before, .opt:focus::before { background: var(--acc); box-shadow: 0 0 6px var(--acc); }
+  .opt:active { transform: translateY(2px); box-shadow: none; }
+  .opt small { margin-left: auto; color: var(--dim); font-size: 10px; }
+  /* attend */
+  .att { text-align: center; }
+  .att .ttl { font-size: 15px; color: var(--acc); text-shadow: 2px 2px 0 var(--deep); margin: 2px 0 2px; }
+  .att .sub { color: var(--dim); font-size: 11px; margin-bottom: 10px; }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  @media (max-width: 380px) { .days { grid-template-columns: repeat(4, 1fr); } }
+  .day { position: relative; padding: 5px 2px 6px; border: 2px solid var(--f2); background: var(--panel); display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 74px; }
+  .day .dn { font-size: 10px; color: var(--dim); } .day .rw { font-size: 10.5px; color: var(--acc); }
+  .day.today { border-color: var(--acc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 35%, transparent), inset 0 0 10px color-mix(in srgb, var(--acc) 30%, transparent); animation: glow 1.2s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 55%, transparent), inset 0 0 14px color-mix(in srgb, var(--acc) 45%, transparent); } }
+  .day.big { grid-column: span 1; background: color-mix(in srgb, var(--f1) 14%, transparent); }
+  .stamp { position: absolute; inset: 8px 2px auto; margin: auto; width: 44px; height: 44px; left: 0; right: 0; border: 3px solid #ff5a6e; border-radius: 50%; color: #ff5a6e; display: grid; place-items: center; font-size: 11px; transform: rotate(-14deg); background: color-mix(in srgb, #ff5a6e 12%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, #ff5a6e 40%, transparent); }
+  .stamp.slam { animation: slam .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+  @keyframes slam { 0% { transform: rotate(-30deg) scale(3); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotate(-14deg) scale(1); } }
+  .att .gbtn.big { margin-top: 12px; }
+  .att .mon { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+  .att .mon i { width: 9px; height: 9px; background: var(--panel); border: 1px solid var(--f2); } .att .mon i.on { background: var(--acc); border-color: var(--acc); }
+  /* clock */
+  .clk { position: relative; height: 100%; min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .sky { position: absolute; inset: 0; transition: background 2s; }
+  .sky .sun { position: absolute; right: 14%; top: 14%; }
+  .sky .st2 { position: absolute; width: 2px; height: 2px; background: #fff; animation: tw 2.4s infinite; } @keyframes tw { 50% { opacity: .2; } }
+  .clk .tm { position: relative; font-size: 44px; line-height: 1; color: var(--ink); text-shadow: 3px 3px 0 var(--deep); letter-spacing: 2px; }
+  .clk .tm .co { animation: blink 1s steps(2) infinite; }
+  .clk .sec { position: relative; width: 70%; max-width: 220px; margin-top: 10px; }
+  .clk .dt { position: relative; margin-top: 8px; color: var(--ink); text-shadow: 1px 1px 0 var(--deep); }
+  .clk .ph { position: relative; margin-top: 2px; color: var(--dim); font-size: 10.5px; text-shadow: 1px 1px 0 var(--deep); }
+  .clk .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; }
+  /* calendar */
+  .cal-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; } .cal-h b { flex: 1; text-align: center; font-weight: normal; color: var(--acc); font-size: 13px; }
+  .cg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .cg .w { text-align: center; font-size: 10px; color: var(--dim); padding-bottom: 2px; } .cg .w.sun { color: var(--hp); }
+  .cd { position: relative; min-height: 42px; padding: 2px 3px; border: 1.5px solid color-mix(in srgb, var(--f2) 55%, transparent); background: var(--panel); cursor: pointer; }
+  .cd:hover { border-color: var(--f1); } .cd.out { opacity: .3; } .cd.today { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 16%, transparent); } .cd.sel { outline: 2px solid var(--acc); }
+  .cd .n { font-size: 10px; } .cd.sun .n { color: var(--hp); }
+  .cd .mk { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 2px; }
+  .cd .stp { position: absolute; right: 2px; top: 2px; }
+  .cal-l { margin-top: 8px; } .cal-l div { display: flex; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px dotted color-mix(in srgb, var(--f2) 55%, transparent); }
+  /* quest & lists */
+  .grp { margin-bottom: 8px; } .grp h5 { margin: 0 0 3px; font-weight: normal; color: var(--acc); font-size: 11.5px; display: flex; gap: 6px; align-items: center; } .grp h5 span { margin-left: auto; color: var(--dim); font-size: 10.5px; }
+  .q { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-bottom: 1px dotted color-mix(in srgb, var(--f2) 55%, transparent); }
+  .q .ck { width: 16px; height: 16px; border: 2px solid var(--f1); background: var(--deep); cursor: pointer; display: grid; place-items: center; flex: none; } .q.done .ck { background: var(--f1); }
+  .q .t { flex: 1; min-width: 0; word-break: break-all; } .q.done .t { color: var(--dim); text-decoration: line-through; }
+  .q .rw { font-size: 10px; color: var(--acc); flex: none; } .q .dd { font-size: 10px; color: var(--dim); flex: none; }
+  /* focus */
+  .arena { position: relative; height: 150px; border: 2px solid var(--f2); overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--wood) 70%, #6a4fc0) 0%, var(--wood) 62%, var(--deep) 62%, var(--deep) 100%); }
+  .arena .fl { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: repeating-linear-gradient(90deg, transparent 0 16px, color-mix(in srgb, var(--f2) 35%, transparent) 16px 17px); }
+  .arena .mn { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); }
+  .arena .mn.hit { animation: hit .25s; } @keyframes hit { 30% { transform: translateX(-46%); filter: brightness(2.2); } }
+  .arena .mn.die { animation: die 1s forwards; } @keyframes die { to { transform: translateX(-50%) translateY(10px) scale(.2); opacity: 0; filter: brightness(3); } }
+  .arena .mn.run { animation: run .8s forwards; } @keyframes run { to { transform: translateX(160%); opacity: 0; } }
+  .arena .tag { position: absolute; left: 8px; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; font-size: 11px; }
+  .arena .tag b { font-weight: normal; color: var(--acc); } .arena .tag .bar { flex: 1; }
+  .arena .dmg { position: absolute; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; font-size: 13px; pointer-events: none; animation: dmg .9s forwards; } .arena .dmg.crit { color: var(--acc); font-size: 16px; }
+  @keyframes dmg { to { transform: translateY(-34px); opacity: 0; } }
+  .arena .sh { position: absolute; left: 50%; bottom: 16px; width: 70px; height: 10px; margin-left: -35px; background: rgba(0,0,0,.35); border-radius: 50%; }
+  .ftm { text-align: center; margin-top: 8px; } .ftm .big { font-size: 30px; color: var(--ink); text-shadow: 2px 2px 0 var(--deep); letter-spacing: 1px; } .ftm .s { color: var(--dim); font-size: 10.5px; }
+  .durs { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+  .fbtns { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+  /* dex */
+  .dexg { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+  .dx { text-align: center; padding: 6px 2px 5px; border: 2px solid var(--f2); background: var(--panel); cursor: pointer; } .dx:hover { border-color: var(--f1); } .dx.on { border-color: var(--acc); }
+  .dx b { display: block; font-weight: normal; font-size: 10.5px; color: var(--acc); margin-top: 2px; } .dx small { font-size: 9.5px; color: var(--dim); }
+  .dxd { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; } .dxd .t { flex: 1; line-height: 1.6; } .dxd .t b { font-weight: normal; color: var(--acc); font-size: 13px; }
+  .stars { color: var(--acc); letter-spacing: 1px; }
+  /* shop */
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; } .tabs .gbtn { padding: 3px 9px; font-size: 11.5px; }
+  .wallet { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 6px 9px; border: 2px solid var(--f1); background: var(--deep); } .wallet b { font-weight: normal; color: var(--acc); font-size: 15px; } .wallet span { color: var(--dim); font-size: 10.5px; margin-left: auto; }
+  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+  .it { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 5px 7px; border: 2px solid var(--f2); background: var(--panel); text-align: center; }
+  .it:hover { border-color: var(--f1); } .it .nm { font-size: 11.5px; } .it .ds { font-size: 9.5px; color: var(--dim); line-height: 1.4; min-height: 26px; }
+  .it .own { font-size: 10px; color: var(--dim); } .it.eq { border-color: var(--acc); }
+  /* ledger */
+  .lg-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .lg-h b { flex: 1; text-align: center; font-weight: normal; color: var(--acc); font-size: 13px; }
+  .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .sum div { padding: 6px; border: 2px solid var(--f2); background: var(--panel); text-align: center; } .sum small { display: block; color: var(--dim); font-size: 10px; } .sum b { font-weight: normal; font-size: 13px; }
+  .inc { color: #7fe0a0; } .exp { color: var(--hp); }
+  .cats { margin-top: 8px; } .cats div { display: grid; grid-template-columns: 52px 1fr 70px; gap: 6px; align-items: center; font-size: 10.5px; margin: 3px 0; } .cats .bar { height: 8px; } .cats span:last-child { text-align: right; color: var(--dim); }
+  .ent { display: flex; gap: 7px; align-items: center; padding: 4px 2px; border-bottom: 1px dotted color-mix(in srgb, var(--f2) 55%, transparent); font-size: 11.5px; }
+  .ent .d { color: var(--dim); font-size: 10px; width: 34px; flex: none; } .ent .c { font-size: 10px; padding: 0 5px; border: 1px solid var(--f2); color: var(--dim); flex: none; } .ent .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ent .a { flex: none; } .ent a { color: inherit; text-decoration: none; }
+  .ent .x { flex: none; cursor: pointer; color: var(--dim); opacity: 0; } .ent:hover .x { opacity: 1; }
+  .seg { display: inline-flex; border: 2px solid var(--f2); } .seg span { padding: 0 8px; height: 24px; display: grid; place-items: center; cursor: pointer; } .seg span.on { background: var(--f1); color: var(--deep); }
+  /* tarot */
+  .tarot { display: flex; gap: 14px; align-items: center; }
+  .card { flex: none; width: 104px; height: 164px; perspective: 600px; cursor: pointer; } .card .in { position: relative; width: 100%; height: 100%; transition: transform .7s; transform-style: preserve-3d; } .card.open .in { transform: rotateY(180deg); }
+  .card .f, .card .b { position: absolute; inset: 0; backface-visibility: hidden; border: 3px solid var(--f1); box-shadow: 0 0 0 2px var(--deep), 3px 3px 0 2px rgba(0,0,0,.3); border-radius: 6px; }
+  .card .b { background: repeating-linear-gradient(45deg, #3a1f52 0 6px, #2a1540 6px 12px); display: grid; place-items: center; }
+  .card .f { transform: rotateY(180deg); background: linear-gradient(180deg, #fff3d4, #f0d9a8); color: #4a2e1a; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 7px 4px; } .card .f.rev .art { transform: rotate(180deg); }
+  .card .f .num, .card .f .cn { font-size: 11px; }
+  .tinfo { flex: 1; min-width: 0; line-height: 1.7; } .tinfo .tn { color: var(--acc); font-size: 14px; } .tinfo .ud { font-size: 10.5px; color: var(--dim); }
+  /* badges */
+  .bdg { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .bg { text-align: center; padding: 7px 3px 5px; border: 2px solid var(--f2); background: var(--panel); } .bg.on { border-color: var(--f1); background: color-mix(in srgb, var(--f1) 14%, transparent); } .bg.off { opacity: .4; filter: grayscale(1); }
+  .bg .px { display: block; margin: 0 auto 4px; } .bg b { display: block; font-weight: normal; font-size: 11px; color: var(--acc); } .bg small { font-size: 9.5px; color: var(--dim); }
+  /* fx */
+  .pop { position: absolute; left: 50%; top: 45%; z-index: 20; transform: translate(-50%, -50%); padding: 10px 18px; background: linear-gradient(180deg, var(--wood), var(--wood2)); border: 3px solid var(--f1); outline: 3px solid var(--deep); color: var(--acc); text-align: center; white-space: nowrap; animation: pop 1.9s ease forwards; pointer-events: none; }
+  .pop b { display: block; font-weight: normal; font-size: 17px; text-shadow: 2px 2px 0 var(--deep); } .pop small { color: var(--ink); }
+  @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%); } }
+  .spark { position: absolute; z-index: 19; pointer-events: none; color: var(--acc); animation: fly .9s ease-out forwards; } @keyframes fly { to { transform: translate(var(--dx), var(--dy)) scale(.4); opacity: 0; } }
+  .dlg { position: absolute; inset: 0; z-index: 21; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+  .dlg .box { width: min(260px, 90%); padding: 12px; background: linear-gradient(180deg, var(--wood), var(--wood2)); border: 3px solid var(--f1); outline: 3px solid var(--deep); text-align: center; line-height: 1.6; }
+  .dlg .box .row { justify-content: center; }
+  .err { margin: 12px; padding: 10px; border: 2px solid var(--hp); line-height: 1.6; }
+  .loading { padding: 30px; text-align: center; color: var(--dim); }
+  .bare .win { border: 0; outline: 0; box-shadow: none; background: transparent; } .bare .win::before, .bare .win::after { display: none; }
+</style>
+</head>
+<body>
+<div class="win" id="win"><div class="hd" id="hd"></div><div class="bd" id="bd"><div class="loading">LOADING…</div></div></div>
+<script>
+(() => {
+  const QS = new URLSearchParams(location.search);
+  const P = (k, d = '') => (QS.has(k) ? QS.get(k) : d);
+  const HOSTED = !/githack\.com$|^localhost$|^127\./.test(location.hostname) || P('hosted') === '1';
+  const PROXY = (P('proxy') || (HOSTED ? location.origin + '/api' : '')).replace(/\/+$/, '');
+  const TOKEN = P('t');
+  const id32 = (v) => ((v || '').match(/[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [''])[0].replace(/-/g, '');
+  const DB = { student: id32(P('student')), quest: id32(P('quest')), diary: id32(P('diary')), bag: id32(P('bag')), shop: id32(P('shop')), ledger: id32(P('ledger')) };
+  const DEMO = P('demo') === '1' || !PROXY || !DB.student;
+  const EDIT = DEMO || P('edit') === '1';
+  const MODE = P('mode', 'profile');
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const { MON, spr, mon, ico } = window.ART;
+
+  // ---------- theme ----------
+  const THEMES = { star: ['#f2c35b', '#2a2052', '#f3ecff', '#ffd76a'], crimson: ['#f2c35b', '#4a1622', '#ffece6', '#ffcf6a'], emerald: ['#cfd8dc', '#123a2e', '#eafff4', '#9ff0c8'], sapphire: ['#e0a96a', '#14294f', '#eaf2ff', '#ffd08a'], parchment: ['#9a6422', '#f6e6c2', '#4a2e1a', '#a8641c'], rose: ['#f7b6cf', '#4a2440', '#fff0f6', '#ffd1e3'] };
+  let pal = THEMES[P('theme', 'star')] || THEMES.star;
+  const col = P('col').split(',').map((h) => '#' + h.trim().replace('#', '')).filter((h) => /^#[0-9a-f]{6}$/i.test(h));
+  if (col.length === 4) pal = col;
+  ['--f1', '--wood', '--ink', '--acc'].forEach((v, i) => document.documentElement.style.setProperty(v, pal[i]));
+  if (P('bare') === '1') document.documentElement.classList.add('bare');
+  const FONTS = { galmuri: ["'Galmuri11'", 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css'], neodgm: ["'Neo둥근모'", 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css'] };
+  const FN = FONTS[P('font', 'galmuri')] || FONTS.galmuri; const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = FN[1]; document.head.appendChild(lk);
+  document.documentElement.style.setProperty('--font', `${FN[0]}, 'Galmuri11', system-ui, sans-serif`);
+
+  // ---------- notion ----------
+  async function api(method, p, body) {
+    const h = { 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json' }; if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
+    let res; try { res = await fetch(PROXY + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); } catch (e) { throw Object.assign(new Error('서버에 연결하지 못했어요.'), { net: 1 }); }
+    const j = await res.json().catch(() => ({})); if (!res.ok) throw Object.assign(new Error(j.message || res.status), { status: res.status }); return j;
+  }
+  const plain = (a) => (a || []).map((t) => t.plain_text).join('');
+  async function ds(db) { let id = db; try { const d = await api('GET', '/v1/databases/' + db); id = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || db; } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; } const s = await api('GET', '/v1/data_sources/' + id); return { id, props: s.properties || {} }; }
+  async function rows(dsId) { const out = []; let cur; for (let i = 0; i < 10; i++) { const r = await api('POST', `/v1/data_sources/${dsId}/query`, Object.assign({ page_size: 100 }, cur ? { start_cursor: cur } : {})); out.push(...(r.results || []).filter((x) => x.object === 'page' && !x.in_trash)); if (!r.has_more) break; cur = r.next_cursor; } return out; }
+  const pk = (props, type, re) => (re && Object.keys(props).find((k) => props[k].type === type && re.test(k))) || Object.keys(props).find((k) => props[k].type === type);
+  const val = (p) => { if (!p) return ''; switch (p.type) { case 'title': return plain(p.title); case 'rich_text': return plain(p.rich_text); case 'number': return p.number; case 'select': return p.select ? p.select.name : ''; case 'checkbox': return p.checkbox; case 'date': return p.date ? p.date.start : ''; case 'multi_select': return p.multi_select.map((x) => x.name); case 'files': { const f = p.files[0]; return f ? (f.file ? f.file.url : f.external ? f.external.url : '') : ''; } default: return ''; } };
+  const J = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
+
+  // ---------- rules ----------
+  const need = (lv) => 50 + 25 * lv;
+  const levelOf = (exp) => { let lv = 1, left = exp; while (left >= need(lv) && lv < 99) { left -= need(lv); lv++; } return { lv, cur: left, next: need(lv) }; };
+  const RANKS = [[1, '신입생'], [3, '1학년'], [6, '2학년'], [10, '3학년'], [14, '반장'], [18, '수석'], [24, '마법 박사'], [32, '대마법사'], [45, '전설의 마도사']];
+  const rankOf = (lv) => RANKS.filter(([l]) => lv >= l).pop()[1];
+  const dkey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const ATT_RW = [10, 10, 15, 15, 20, 25, 50];
+  const QCOIN = { 메인: 30, 서브: 15, 일일: 10 };
+  const ITEMS = [
+    { id: 'wand', n: '견습 지팡이', i: 'wand', p: 60, slot: 'wand', d: '처음 받는 지팡이. MAG +3' },
+    { id: 'hat', n: '별빛 모자', i: 'hat', p: 90, slot: 'hat', d: '별가루가 반짝이는 모자. WIS +3' },
+    { id: 'robe', n: '기숙사 망토', i: 'robe', p: 140, slot: 'robe', d: '따뜻한 교복 망토. VIT +4' },
+    { id: 'broom', n: '연습용 빗자루', i: 'broom', p: 260, slot: 'ride', d: '수업에 늦지 않게! AGI +5' },
+    { id: 'cat', n: '사역마 · 검은 고양이', i: 'cat', p: 220, slot: 'pet', d: '내 옆을 지켜줘요. LUK +4' },
+    { id: 'owl', n: '사역마 · 부엉이', i: 'owl', p: 240, slot: 'pet', d: '편지를 배달해요. WIS +4' },
+    { id: 'crystal', n: '수정 구슬', i: 'crystal', p: 180, slot: 'tool', d: '점괘가 더 잘 보여요. LUK +3' },
+    { id: 'tome', n: '고급 마법서', i: 'book', p: 300, slot: 'tool', d: '어려운 주문도 척척. MAG +5' },
+    { id: 'potion', n: '집중 물약', i: 'potion', p: 30, use: 1, d: '다음 집중 전투 대미지 1.5배' },
+    { id: 'candy', n: '별사탕', i: 'candy', p: 10, use: 1, d: '달콤한 간식. 그냥 맛있어요' },
+  ];
+  const BONUS = { wand: { MAG: 3 }, hat: { WIS: 3 }, robe: { VIT: 4 }, broom: { AGI: 5 }, cat: { LUK: 4 }, owl: { WIS: 4 }, crystal: { LUK: 3 }, tome: { MAG: 5 } };
+  const TAROT = [['0', '바보', 'star', '새 학기의 시작. 가볍게 첫 걸음을 떼 봐요.', '서두르면 길을 잃어요. 시간표를 다시 확인!'], ['I', '마법사', 'wand', '필요한 재료는 이미 손에 있어요.', '재주를 흩뜨리지 말고 하나에 집중.'], ['II', '여사제', 'book', '조용히 읽고 정리하면 답이 보여요.', '직감을 무시하지 마세요.'], ['III', '여황제', 'heart', '나에게도 상을 주는 날.', '너무 많이 끌어안았어요. 조금 내려놓기.'], ['IV', '황제', 'crown', '계획을 세우면 일이 술술.', '고집보다 유연함이 이기는 날.'], ['V', '교황', 'scroll', '선배나 교수님의 조언이 열쇠.', '정해진 길만 고집하지 말기.'], ['VI', '연인', 'heart', '마음이 맞는 친구와 함께하면 두 배의 힘.', '선택을 미루면 기회가 지나가요.'], ['VII', '전차', 'shield', '밀고 나가면 이겨요.', '속도보다 방향. 잠깐 점검해요.'], ['VIII', '힘', 'heart', '부드러운 끈기가 큰 벽도 넘어요.', '지쳤다면 쉬는 것도 용기.'], ['IX', '은둔자', 'moon', '혼자만의 시간에 좋은 아이디어가.', '너무 숨지 말고 도움을 요청해요.'], ['X', '운명의 수레바퀴', 'coin', '행운이 굴러와요.', '안 풀리는 건 잠깐이에요.'], ['XI', '정의', 'sword', '공정하게 정리하면 결과도 깔끔.', '미뤄둔 과제를 오늘 처리!'], ['XII', '매달린 사람', 'moon', '관점을 바꾸면 막힌 문제가 풀려요.', '놓아줄 것도 정해요.'], ['XIII', '죽음', 'scroll', '끝은 새 챕터의 시작.', '묵은 짐 버리기 좋은 날.'], ['XIV', '절제', 'potion', '균형이 최고의 버프.', '과로 주의! 페이스 조절.'], ['XV', '악마', 'chest', '유혹을 알아차리면 반은 이긴 것.', '나쁜 습관 하나를 끊을 기회.'], ['XVI', '탑', 'shield', '예상 밖 사건도 기회로.', '더 튼튼한 탑을 쌓아요.'], ['XVII', '별', 'star', '희망과 영감이 반짝이는 날.', '작은 빛도 빛이에요.'], ['XVIII', '달', 'moon', '모호한 건 메모해 두면 길이 보여요.', '불안은 안개일 뿐.'], ['XIX', '태양', 'star', '자신감 버프 MAX!', '마무리까지 챙겨요.'], ['XX', '심판', 'scroll', '지난 노력이 보상받는 날.', '스스로를 너무 엄하게 보지 마요.'], ['XXI', '세계', 'crown', '한 챕터 완성! 축하해요.', '마지막 조각만 남았어요.']];
+  const tarotOf = (seed) => { const h = hash(dkey() + '|' + seed); return { i: h % 22, rev: (h >> 8) % 3 === 0, luck: (h >> 8) % 3 === 0 ? 1 + ((h >> 12) % 3) : 3 + ((h >> 12) % 3) }; };
+
+  // ---------- load ----------
+  let G;
+  async function load() {
+    if (DEMO) return demo();
+    const S = await ds(DB.student), sr = (await rows(S.id))[0], sp = sr ? sr.properties : {}, g = (k) => val(sp[k]);
+    const st = { id: sr && sr.id, props: S.props, name: val(sp[pk(S.props, 'title')]) || '이름 없는 학생', house: g('기숙사') || '', title: g('칭호') || '', por: ({ 마녀: 'witch', 학생: 'student', 고양이: 'cat', 토끼: 'bunny', 부엉이: 'owl' })[g('초상화')] || 'student', img: g('프로필 사진') || '', fx: g('사진 효과') === '도트' ? 'pixel' : 'plain',
+      days: +g('출석일') || 0, streak: +g('연속 출석') || 0, last: g('마지막 출석') || '', alog: (g('출석 기록') || '').split(',').filter(Boolean), attC: +g('출석 코인') || 0, battleC: +g('전투 코인') || 0, spent: +g('사용 코인') || 0, owned: J(g('보유 아이템'), {}), equip: J(g('장착'), {}), fmin: +g('집중 분') || 0, kills: +g('처치 수') || 0, dex: J(g('도감'), {}) };
+    const L = async (key, fn) => { if (!DB[key]) return []; try { const D = await ds(DB[key]); return fn(D, await rows(D.id)); } catch (e) { return []; } };
+    let qinfo = {}, dinfo = {}, sinfo = {}, linfo = {};
+    const quests = await L('quest', (Q, rs) => { const done = pk(Q.props, 'checkbox', /완료|clear|done/i), kind = pk(Q.props, 'select', /종류|분류|type/i), due = pk(Q.props, 'date'), rw = pk(Q.props, 'number', /보상|exp/i), tt = pk(Q.props, 'title'); qinfo = { id: Q.id, done, kind, tt, due }; return rs.map((r) => ({ id: r.id, t: val(r.properties[tt]), done: !!val(r.properties[done]), kind: val(r.properties[kind]) || '일일', due: val(r.properties[due]), rw: +val(r.properties[rw]) || 10 })); });
+    const diary = await L('diary', (D, rs) => { const tt = pk(D.props, 'title'), dt = pk(D.props, 'date'), mood = pk(D.props, 'select'); dinfo = { id: D.id, tt, dt, mood }; return rs.map((r) => ({ id: r.id, url: r.url, t: val(r.properties[tt]), d: val(r.properties[dt]) || r.created_time.slice(0, 10), mood: val(r.properties[mood]) })).sort((a, b) => (b.d > a.d ? 1 : -1)); });
+    const bag = await L('bag', (B, rs) => rs.length);
+    const shop = await L('shop', (Sh, rs) => { const tt = pk(Sh.props, 'title'), pr = pk(Sh.props, 'number', /가격|price|코인/i), ds_ = pk(Sh.props, 'rich_text'), cnt = pk(Sh.props, 'number', /구매|횟수|count/i); sinfo = { id: Sh.id, cnt: cnt !== pr ? cnt : '' }; return rs.map((r) => ({ id: r.id, n: val(r.properties[tt]), p: +val(r.properties[pr]) || 0, d: val(r.properties[ds_]) || '', c: sinfo.cnt ? +val(r.properties[sinfo.cnt]) || 0 : 0 })); });
+    const ledger = await L('ledger', (Lg, rs) => { const tt = pk(Lg.props, 'title'), am = pk(Lg.props, 'number', /금액|amount/i), ty = pk(Lg.props, 'select', /구분|유형|type/i), ca = Object.keys(Lg.props).find((k) => Lg.props[k].type === 'select' && k !== ty), dt = pk(Lg.props, 'date'); linfo = { id: Lg.id, tt, am, ty, ca, dt, cats: ca ? (Lg.props[ca].select.options || []).map((o) => o.name) : [] }; return rs.map((r) => ({ id: r.id, url: r.url, t: val(r.properties[tt]), a: +val(r.properties[am]) || 0, ty: val(r.properties[ty]) || '지출', c: ca ? val(r.properties[ca]) : '', d: val(r.properties[dt]) || r.created_time.slice(0, 10) })); });
+    return { st, quests, qinfo, diary, dinfo, bag, shop, sinfo, ledger, linfo };
+  }
+  function demo() {
+    const sv = J(localStorage.getItem('pd-acad-demo'), null); if (sv) return sv;
+    const t = new Date(), dd = (n) => dkey(new Date(t.getTime() - n * 864e5)), ym = dkey().slice(0, 8);
+    return { demo: 1, st: { name: '루나', house: '별빛 기숙사', title: '별을 읽는 자', por: P('por', 'witch'), img: P('img'), fx: P('fx', 'plain'), days: 12, streak: 3, last: dd(1), alog: [dd(1), dd(2), dd(3), dd(5), dd(6), dd(8), dd(9)], attC: 160, battleC: 120, spent: 90, owned: { wand: 1, potion: 2 }, equip: { wand: 'wand' }, fmin: 175, kills: 6, dex: { slime: 3, candle: 2, book: 1 } },
+      quests: [['마법약 레포트 제출', '메인', 1, dd(-2)], ['천문학 관측 일지', '메인', 0, dd(-4)], ['도서관 책 반납', '서브', 1, ''], ['빗자루 연습', '서브', 0, dd(-1)], ['아침 스트레칭', '일일', 1, ''], ['물 2L 마시기', '일일', 0, ''], ['주문 단어 10개 외우기', '일일', 0, '']].map(([tt, k, d, du], i) => ({ id: 'q' + i, t: tt, kind: k, done: !!d, rw: k === '메인' ? 30 : 10, due: du })),
+      diary: [{ id: 'd1', t: '첫 비행 수업!', d: dd(1), mood: '맑음' }, { id: 'd2', t: '도서관에서 길을 잃었다', d: dd(3), mood: '흐림' }, { id: 'd3', t: '시험 끝!', d: dd(6), mood: '무지개' }], bag: 9,
+      shop: [{ id: 's1', n: '유튜브 30분 보기', p: 50, d: '진짜 보상' }, { id: 's2', n: '디저트 먹기', p: 120, d: '' }, { id: 's3', n: '하루 쉬기', p: 500, d: '' }], sinfo: {},
+      ledger: [['용돈', 300000, '수입', '용돈', ym + '01'], ['점심', 8500, '지출', '식비', ym + '03'], ['버스', 1500, '지출', '교통', ym + '03'], ['문구', 12000, '지출', '쇼핑', ym + '05'], ['카페', 5800, '지출', '식비', ym + '07'], ['알바', 120000, '수입', '월급', ym + '08'], ['책', 18000, '지출', '생활', ym + '09']].map(([tt, a, ty, c, d], i) => ({ id: 'l' + i, t: tt, a, ty, c, d })), linfo: { cats: ['식비', '교통', '쇼핑', '생활', '용돈', '월급', '기타'] } };
+  }
+  const saveDemo = () => { try { localStorage.setItem('pd-acad-demo', JSON.stringify(G)); } catch (e) {} };
+  function stats() {
+    const s = G.st, qd = G.quests.filter((q) => q.done);
+    const exp = qd.reduce((a, q) => a + q.rw, 0) + G.diary.length * 15 + s.days * 5 + s.fmin * 2;
+    const earned = qd.reduce((a, q) => a + (QCOIN[q.kind] || 10), 0) + G.diary.length * 5 + s.attC + s.battleC;
+    const L = levelOf(exp), t = tarotOf(s.name), cap = (v) => Math.max(1, Math.min(99, Math.round(v)));
+    const B = { MAG: 0, WIS: 0, AGI: 0, VIT: 0, LUK: 0 }; Object.values(s.equip || {}).forEach((id) => Object.entries(BONUS[id] || {}).forEach(([k, v]) => (B[k] += v)));
+    const kind = (k) => qd.filter((q) => q.kind === k).length;
+    return { exp, ...L, coins: earned - s.spent, earned, qd: qd.length, qt: G.quests.length, tarot: t,
+      S: { MAG: cap(5 + s.fmin / 25 * 2 + s.kills + L.lv + B.MAG), WIS: cap(5 + G.diary.length * 2 + kind('메인') * 2 + L.lv + B.WIS), AGI: cap(5 + kind('일일') * 2 + s.streak * 2 + L.lv + B.AGI), VIT: cap(5 + s.days * 2 + L.lv + B.VIT), LUK: cap(5 + t.luck * 5 + L.lv + B.LUK) } };
+  }
+
+  // ---------- shared view helpers ----------
+  const head = (ic, t, sub = '') => ($('hd').innerHTML = `${ico(ic)}<b>${esc(t)}</b><span class="sub">${sub}</span>`);
+  const coinH = (n) => `<span class="coin">${ico('coin', 1.5)}${n.toLocaleString()}</span>`;
+  function portrait(s, sz) {
+    const pet = s.equip && s.equip.pet ? `<span class="pet">${ico(s.equip.pet, 2, 'var(--acc)')}</span>` : '';
+    if (s.img) return (s.fx === 'pixel' ? `<canvas width="32" height="32" data-src="${esc(s.img)}"></canvas>` : `<img src="${esc(s.img)}" alt="" referrerpolicy="no-referrer">`) + pet;
+    return `<div class="bob">${spr(s.por, sz)}</div>${pet}`;
+  }
+  function pixelate() { document.querySelectorAll('canvas[data-src]').forEach((c) => { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => { const s = Math.min(im.width, im.height); c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 32, 32); }; im.src = c.dataset.src; }); }
+  function radar(S) {
+    const K = Object.keys(S), cx = 75, cy = 72, R = 50, pt = (i, r) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+    const ring = (f) => K.map((_, i) => pt(i, R * f).join(',')).join(' '), mx = Math.max(30, ...Object.values(S));
+    const poly = K.map((k, i) => pt(i, (R * S[k]) / mx).map(Math.round).join(',')).join(' ');
+    return `<svg class="radar" viewBox="-22 0 194 150" width="170" height="132">${[1, 0.66, 0.33].map((f) => `<polygon points="${ring(f)}" fill="none" stroke="var(--f2)"/>`).join('')}${K.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" stroke="var(--f2)"/>`).join('')}<polygon points="${poly}" fill="color-mix(in srgb, var(--f1) 45%, transparent)" stroke="var(--acc)" stroke-width="2"/>${K.map((k, i) => { const [x, y] = pt(i, R); return `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="var(--acc)"/>`; }).join('')}${K.map((k, i) => { const [x, y] = pt(i, R + 14); return `<text x="${x}" y="${y + 3}" text-anchor="middle">${k} ${S[k]}</text>`; }).join('')}</svg>`;
+  }
+  function pop(big, small) { const t = document.createElement('div'); t.className = 'pop'; t.innerHTML = `<b>${big}</b><small>${small || ''}</small>`; $('win').appendChild(t); setTimeout(() => t.remove(), 2000); }
+  function sparks(x, y, n = 10) { const W = $('win').getBoundingClientRect(); for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.className = 'spark'; s.textContent = ['✦', '✧', '★'][i % 3]; const a = (Math.PI * 2 * i) / n; s.style.left = x - W.left + 'px'; s.style.top = y - W.top + 'px'; s.style.setProperty('--dx', Math.cos(a) * 46 + 'px'); s.style.setProperty('--dy', Math.sin(a) * 46 + 'px'); $('win').appendChild(s); setTimeout(() => s.remove(), 950); } }
+  function confirmBox(html, ok = '확인') { return new Promise((res) => { const d = document.createElement('div'); d.className = 'dlg'; d.innerHTML = `<div class="box">${html}<div class="row"><button class="gbtn" data-v="1">${ok}</button><button class="gbtn" data-v="0">취소</button></div></div>`; $('win').appendChild(d); d.onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; d.remove(); res(b.dataset.v === '1'); }; }); }
+  const lvCheck = (before) => { const now = stats().lv; if (now > before) setTimeout(() => pop(`LEVEL UP! Lv.${now}`, rankOf(now)), 900); };
+  async function sync(extra = {}) {
+    if (G.demo) { saveDemo(); return; } if (!G.st.id) return;
+    const s = stats(), st = G.st, pr = st.props, body = {};
+    const set = (k, v) => { if (!pr[k]) return; const t = pr[k].type; if (t === 'number') body[k] = { number: v }; else if (t === 'rich_text') body[k] = { rich_text: [{ text: { content: String(v).slice(0, 1900) } }] }; else if (t === 'date') body[k] = { date: v ? { start: v } : null }; };
+    set('레벨', s.lv); set('EXP', s.exp); set('코인', s.coins); set('등급', rankOf(s.lv)); Object.entries(s.S).forEach(([k, v]) => set(k, v));
+    Object.entries(extra).forEach(([k, v]) => set(k, v));
+    try { await api('PATCH', '/v1/pages/' + st.id, { properties: body }); } catch (e) {}
+  }
+  const syncAll = () => { const s = G.st; return sync({ 출석일: s.days, '연속 출석': s.streak, '마지막 출석': s.last, '출석 기록': s.alog.slice(-150).join(','), '출석 코인': s.attC, '전투 코인': s.battleC, '사용 코인': s.spent, '보유 아이템': JSON.stringify(s.owned), 장착: JSON.stringify(s.equip), '집중 분': s.fmin, '처치 수': s.kills, 도감: JSON.stringify(s.dex) }); };
+
+  // ---------- views ----------
+  const V = {};
+  V.profile = () => { const s = stats(), st = G.st; head('hat', 'MY PROFILE', esc(rankOf(s.lv))); return `<div class="pf"><div class="por">${portrait(st, 4)}</div><div style="flex:1;min-width:0"><div class="nm">${esc(st.name)}</div><div class="hs">${esc(st.house || '')}${st.title ? ' · 「' + esc(st.title) + '」' : ''}</div><div class="lbl"><span>Lv.${s.lv}</span><b>${s.cur}/${s.next}</b></div><div class="bar"><i style="width:${(s.cur / s.next) * 100}%"></i></div><div class="kv"><span>${coinH(s.coins)}</span><span>연속 <b>${st.streak}일</b></span><span>처치 <b>${st.kills}</b></span></div></div></div>`; };
+  V.status = () => { const s = stats(), st = G.st; head('crown', 'STATUS', esc(rankOf(s.lv)));
+    const eq = Object.values(st.equip || {}).map((id) => ITEMS.find((x) => x.id === id)).filter(Boolean);
+    return `<div class="st"><div><div class="por">${portrait(st, 5)}</div><div class="nm">${esc(st.name)}</div><div class="cls">${esc(st.house || rankOf(s.lv))}</div></div><div><div class="lvrow"><span class="lv">Lv.${s.lv}</span><span class="tt">${st.title ? '「' + esc(st.title) + '」' : ''}</span></div>
+      <div class="lbl"><span>HP</span><b>${Math.min(100, 50 + s.qd * 5)}/100</b></div><div class="bar" style="--c:var(--hp)"><i style="width:${Math.min(100, 50 + s.qd * 5)}%"></i></div>
+      <div class="lbl"><span>MP</span><b>${s.qd}/${s.qt}</b></div><div class="bar" style="--c:var(--mp)"><i style="width:${s.qt ? (s.qd / s.qt) * 100 : 0}%"></i></div>
+      <div class="lbl"><span>EXP</span><b>${s.cur}/${s.next}</b></div><div class="bar"><i style="width:${(s.cur / s.next) * 100}%"></i></div></div></div>
+      <div class="two"><div class="kvg"><span>코인<b>${s.coins}</b></span><span>출석<b>${st.days}일</b></span><span>연속<b>${st.streak}일</b></span><span>과제<b>${s.qd}</b></span><span>집중<b>${st.fmin}분</b></span><span>처치<b>${st.kills}</b></span></div>${radar(s.S)}</div>
+      ${eq.length ? `<div class="eqs">${eq.map((x) => `<span>${ico(x.i, 1.5)}${esc(x.n)}</span>`).join('')}</div>` : ''}`; };
+
+  // npc
+  const NPCN = P('npc', '부엉 교수');
+  const CHAT = ['마법은 하루 25분씩 꾸준히 연습하는 게 최고라네.', '쉬는 것도 수업일세. 마력이 0이면 주문도 안 나가지.', '큰 과제는 작게 쪼개면 슬라임이나 다름없지.', '일지를 쓰는 학생은 같은 실수를 두 번 하지 않는다네.', '도서관 금서 구역엔 가지 말게… 책이 문다네.', '오늘 마신 물 한 잔이 내일의 마력 물약이지.', '상점에 새 사역마가 들어왔다더군.', '자네, 레벨이 오르니 눈빛이 달라졌구먼!', '시계탑 박쥐들이 요즘 시끄럽더군. 집중 전투로 혼내 주게.'];
+  function greet() { const hr = new Date().getHours(), left = G.quests.filter((q) => !q.done).length, st = G.st; const tm = hr < 6 ? '이 시간까지 공부라니, 대단하구먼.' : hr < 12 ? '좋은 아침일세!' : hr < 18 ? '오후 수업도 힘내게.' : '오늘 하루도 수고 많았네.'; return `${tm} ${st.name} 학생.\n${st.last === dkey() ? '오늘 출석은 확인했네.' : '오늘 아직 출석 도장을 안 찍었구먼?'} 남은 과제는 ${left}개일세.`; }
+  const OPTS = [['att', 'check', '출석 도장'], ['tarot', 'card', '오늘의 점괘'], ['quest', 'scroll', '과제 확인'], ['chat', 'owl', '잡담하기']];
+  V.npc = (say, opts) => { head('owl', 'PROFESSOR', esc(NPCN)); const o = opts || OPTS; setTimeout(() => type(say || greet()), 0); return `<div class="npc"><div class="face">${spr('owl', 4)}</div><div style="flex:1;min-width:0"><div class="who">${esc(NPCN)}</div><div class="say" id="say"></div></div></div><div class="opts" id="opts">${o.map(([k, i, l]) => `<button class="opt" data-o="${k}">${ico(i, 1.5)}${esc(l)}</button>`).join('')}</div>`; };
+  let typer; function type(txt) { clearInterval(typer); const el = $('say'); if (!el) return; let i = 0; const done = () => { clearInterval(typer); el.innerHTML = esc(txt) + '<span class="cur">▼</span>'; const op = $('opts'); if (op) op.classList.add('show'); }; typer = setInterval(() => { i++; el.innerHTML = esc(txt.slice(0, i)) + '<span class="cur">▼</span>'; if (i >= txt.length) done(); }, 26); el.onclick = done; }
+
+  // attendance
+  async function doAttend(e) {
+    const st = G.st, y = dkey(new Date(Date.now() - 864e5)); if (st.last === dkey()) return null;
+    const before = stats().lv; st.streak = st.last === y ? st.streak + 1 : 1; st.last = dkey(); st.days += 1; st.alog.push(dkey());
+    const rw = ATT_RW[(st.streak - 1) % 7]; st.attC += rw;
+    if (e) sparks(e.clientX, e.clientY, 14); lvCheck(before); syncAll(); return rw;
+  }
+  V.attend = (slam) => {
+    const st = G.st, today = st.last === dkey(), pos = today ? (st.streak - 1) % 7 : (st.last === dkey(new Date(Date.now() - 864e5)) ? st.streak % 7 : 0);
+    const stamped = today ? pos + 1 : pos; const ym = dkey().slice(0, 7), mdays = st.alog.filter((d) => d.startsWith(ym));
+    const dim = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
+    head('star', 'LOGIN BONUS', `연속 ${st.streak}일`);
+    return `<div class="att"><div class="ttl">출석 보상</div><div class="sub">7일 연속 출석하면 큰 보상!</div><div class="days">${ATT_RW.map((r, i) => `<div class="day ${i === pos && !today ? 'today' : ''} ${i === 6 ? 'big' : ''}"><span class="dn">DAY ${i + 1}</span>${ico(i === 6 ? 'chest' : i % 2 ? 'potion' : 'coin', i === 6 ? 3 : 2.5)}<span class="rw">${r}</span>${i < stamped ? `<span class="stamp ${slam && i === pos ? 'slam' : ''}">출석</span>` : ''}</div>`).join('')}</div>
+      <button class="gbtn big" data-a="attend" ${today ? 'disabled' : ''}>${today ? '내일 또 만나요' : '출석 체크!'}</button>
+      <div class="mon">${Array.from({ length: dim }, (_, i) => `<i class="${mdays.includes(ym + '-' + String(i + 1).padStart(2, '0')) ? 'on' : ''}" title="${i + 1}일"></i>`).join('')}</div><div class="sub" style="margin:4px 0 0">이번 달 ${mdays.length}일 출석</div></div>`;
+  };
+
+  // clock
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  function moonPhase(d) { const syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, p = (((d.getTime() / 864e5 - ref) % syn) + syn) % syn / syn; return [['삭', 0], ['초승달', 0.07], ['상현달', 0.25], ['차가는 달', 0.4], ['보름달', 0.5], ['기우는 달', 0.6], ['하현달', 0.75], ['그믐달', 0.93]].reduce((a, b) => (Math.abs(b[1] - p) < Math.abs(a[1] - p) ? b : a))[0]; }
+  V.clock = () => { head('clock', 'CLOCK TOWER', ''); $('bd').style.padding = '0'; return `<div class="clk" id="clk"><div class="sky" id="sky"></div><div class="tm" id="tm"></div><div class="sec bar"><i id="secb"></i></div><div class="dt" id="dt"></div><div class="ph" id="ph"></div><svg class="ground" viewBox="0 0 160 22" preserveAspectRatio="none" shape-rendering="crispEdges"><path d="M0 22V14h10V8h6V4h4V0h4v4h4v4h6v6h20V10h8v4h40V6h6V2h6v4h6v8h30v8z" fill="var(--deep)"/></svg></div>`; };
+  function tickClock() {
+    const d = new Date(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds(); if (!$('tm')) return;
+    $('tm').innerHTML = `${String(h).padStart(2, '0')}<span class="co">:</span>${String(m).padStart(2, '0')}`; $('secb').style.width = (s / 59) * 100 + '%';
+    $('dt').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+    const night = h < 6 || h >= 19, dusk = h >= 17 && h < 19, dawn = h >= 5 && h < 7;
+    $('ph').textContent = night ? `${moonPhase(d)} · 고요한 밤` : dusk ? '노을 지는 시간' : dawn ? '새벽 종이 울려요' : h < 12 ? '오전 수업 시간' : '오후 수업 시간';
+    const sky = $('sky'); const bg = night ? 'linear-gradient(180deg,#0e0b26,#2a2052)' : dusk ? 'linear-gradient(180deg,#5a3a8a,#ff9a7a)' : dawn ? 'linear-gradient(180deg,#3a3a7a,#ffb7a0)' : 'linear-gradient(180deg,#6fb4ff,#c9e6ff)';
+    if (sky.dataset.bg !== bg) { sky.dataset.bg = bg; sky.style.background = bg; sky.innerHTML = (night ? Array.from({ length: 22 }, (_, i) => `<i class="st2" style="left:${(i * 37) % 100}%;top:${(i * 53) % 60}%;animation-delay:${(i % 5) * 0.4}s"></i>`).join('') : '') + `<span class="sun">${ico(night ? 'moon' : 'star', 3, night ? '#fff3c4' : '#ffe14a')}</span>`; }
+  }
+
+  // calendar
+  let calM = new Date(); calM.setDate(1); let calSel = dkey();
+  V.calendar = () => {
+    head('cal', 'CALENDAR', ''); const y = calM.getFullYear(), mo = calM.getMonth(), first = new Date(y, mo, 1).getDay(), dim = new Date(y, mo + 1, 0).getDate();
+    const ev = {}; const add = (d, x) => { if (d) (ev[d.slice(0, 10)] = ev[d.slice(0, 10)] || []).push(x); };
+    G.quests.forEach((q) => add(q.due, { i: q.done ? 'check' : 'scroll', t: q.t, k: '과제' })); G.diary.forEach((e) => add(e.d, { i: 'book', t: e.t, k: '일지' }));
+    const cells = []; for (let i = 0; i < 42; i++) { const dt = new Date(y, mo, i - first + 1); if (i >= 35 && dt.getMonth() !== mo) break; cells.push(dt); }
+    const sel = ev[calSel] || [];
+    return `<div class="cal-h"><button class="gbtn" data-cal="-1">◀</button><b>${y}. ${String(mo + 1).padStart(2, '0')}</b><button class="gbtn" data-cal="1">▶</button></div><div class="cg">${WD.map((w, i) => `<div class="w ${i === 0 ? 'sun' : ''}">${w}</div>`).join('')}${cells.map((dt) => { const k = dkey(dt), e = ev[k] || []; return `<div class="cd ${dt.getMonth() !== mo ? 'out' : ''} ${k === dkey() ? 'today' : ''} ${k === calSel ? 'sel' : ''} ${dt.getDay() === 0 ? 'sun' : ''}" data-day="${k}"><span class="n">${dt.getDate()}</span>${G.st.alog.includes(k) ? `<span class="stp">${ico('heart', 1, '#ff6b7a')}</span>` : ''}<div class="mk">${e.slice(0, 4).map((x) => ico(x.i, 1)).join('')}</div></div>`; }).join('')}</div>
+      <div class="cal-l">${sel.length ? sel.map((x) => `<div>${ico(x.i, 1.5)}<span style="color:var(--dim);font-size:10px">${x.k}</span><span>${esc(x.t)}</span></div>`).join('') : `<div style="color:var(--dim)">${calSel.slice(5).replace('-', '.')} · 일정 없음</div>`}</div>`;
+  };
+
+  // quest
+  let showDone = false;
+  V.quest = () => {
+    const order = ['메인', '서브', '일일'], groups = {}; G.quests.forEach((q) => (groups[q.kind] = groups[q.kind] || []).push(q));
+    const ks = Object.keys(groups).sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
+    head('scroll', 'HOMEWORK', `${G.quests.filter((q) => !q.done).length}개 남음`);
+    let h = ks.map((k) => { const l = groups[k], d = l.filter((q) => q.done).length, show = l.filter((q) => showDone || !q.done); return `<div class="grp"><h5>${ico(k === '메인' ? 'crown' : k === '일일' ? 'moon' : 'star', 1.5)}${esc(k)}<span>${d}/${l.length}</span></h5>${show.map((q) => `<div class="q ${q.done ? 'done' : ''}"><span class="ck" data-q="${q.id}">${q.done ? ico('check', 1.5, 'var(--deep)') : ''}</span><span class="t">${esc(q.t || '이름 없는 과제')}</span>${q.due ? `<span class="dd">~${esc(q.due.slice(5).replace('-', '.'))}</span>` : ''}<span class="rw">+${QCOIN[q.kind] || 10}${ico('coin', 1)}</span></div>`).join('') || '<div class="q"><span class="t" style="color:var(--dim)">CLEAR!</span></div>'}</div>`; }).join('');
+    if (!ks.length) h = `<div class="empty">${ico('scroll', 4)}<br>NO HOMEWORK</div>`;
+    h += `<div class="row"><button class="gbtn" data-a="done">${showDone ? '완료 숨김' : '완료 보기'}</button></div>`;
+    if (EDIT) h += `<div class="row"><select class="inp" id="nk">${order.map((k) => `<option>${k}</option>`).join('')}</select><input class="inp grow" id="nt" placeholder="새 과제 (Enter)"><button class="gbtn" data-a="newq">${ico('plus', 1.5)}</button></div>`;
+    return h;
+  };
+
+  // focus battle
+  const FK = 'pd-acad-focus:' + (DB.student || 'demo');
+  let F = J(localStorage.getItem(FK), null), fTimer = null, fLast = 0;
+  const saveF = () => { try { F ? localStorage.setItem(FK, JSON.stringify(F)) : localStorage.removeItem(FK); } catch (e) {} };
+  let fDur = +(localStorage.getItem('pd-acad-dur') || 25);
+  function pickMonster(lv) { const pool = MON.filter((m) => m.lv <= Math.max(1, lv)); const w = pool.map((m, i) => 1 + i * 0.6); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; } return pool[pool.length - 1]; }
+  const power = () => { const s = stats(); return Math.round(8 + s.S.MAG * 1.2 + s.lv * 2); };
+  const elapsed = () => (F ? F.acc + (F.run ? (Date.now() - F.t0) / 1000 : 0) : 0);
+  V.focus = () => {
+    const s = stats();
+    if (!F || F.phase === 'idle') { const m = null; head('sword', 'FOCUS BATTLE', `Lv.${s.lv} · 공격력 ${power()}`);
+      return `<div class="arena"><div class="fl"></div><div class="sh"></div><div class="mn bob">${mon(m || pickMonster(s.lv), 5, 1)}</div><div class="tag"><b>？？？</b></div></div>
+        <div class="ftm"><div class="big">${String(fDur).padStart(2, '0')}:00</div><div class="s">집중하면 몬스터가 쓰러져요</div></div>
+        <div class="durs">${[15, 25, 50].map((d) => `<button class="gbtn ${d === fDur ? 'on' : ''}" data-dur="${d}">${d}분</button>`).join('')}<button class="gbtn ${![15, 25, 50].includes(fDur) ? 'on' : ''}" data-dur="custom">직접</button></div>
+        <div class="fbtns"><button class="gbtn big" data-f="start">${ico('sword', 1.5)}전투 시작</button></div>${G.st.owned.potion ? `<div class="s" style="text-align:center;color:var(--dim);font-size:10.5px;margin-top:6px">집중 물약 ${G.st.owned.potion}개 · 시작할 때 자동 사용</div>` : ''}`; }
+    if (F.phase === 'break') { const left = Math.max(0, F.dur * 60 - elapsed()); head('potion', 'REST', '휴식 시간'); return `<div class="arena"><div class="fl"></div><div class="mn bob">${spr(G.st.por, 4)}</div><div class="tag"><b>휴식 중</b></div></div><div class="ftm"><div class="big" id="ft">${fmt(left)}</div><div class="s">물 한 잔 마시고 기지개!</div></div><div class="fbtns"><button class="gbtn" data-f="endbreak">휴식 끝</button></div>`; }
+    const m = MON.find((x) => x.id === F.mon), left = Math.max(0, F.dur * 60 - elapsed()), hp = Math.max(0, F.hp * (left / (F.dur * 60)));
+    head('sword', 'FOCUS BATTLE', `${esc(m.name)} Lv.${F.mlv}`);
+    return `<div class="arena" id="arena"><div class="fl"></div><div class="sh"></div><div class="mn bob" id="mn">${mon(m, 5)}</div><div class="tag"><b>${esc(m.name)}</b><div class="bar" style="--c:var(--hp)"><i id="mhp" style="width:${(hp / F.hp) * 100}%"></i></div><span id="mhpn">${Math.ceil(hp)}</span></div></div>
+      <div class="ftm"><div class="big" id="ft">${fmt(left)}</div><div class="s">${F.run ? `초당 ${F.dps} 대미지${F.boost ? ' · 물약 효과' : ''}` : '일시정지 · 몬스터가 기다리고 있어요'}</div></div>
+      <div class="fbtns"><button class="gbtn" data-f="${F.run ? 'pause' : 'resume'}">${F.run ? '일시정지' : '계속하기'}</button><button class="gbtn" data-f="flee">포기</button></div>`;
+  };
+  const fmt = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  function startBattle() {
+    const s = stats(), m = pickMonster(s.lv), boost = (G.st.owned.potion || 0) > 0;
+    if (boost) { G.st.owned.potion -= 1; if (!G.st.owned.potion) delete G.st.owned.potion; }
+    const dps = Math.round(power() * (boost ? 1.5 : 1)); F = { phase: 'fight', mon: m.id, mlv: Math.max(m.lv, s.lv + Math.floor(Math.random() * 3) - 1), dur: fDur, hp: dps * fDur * 60, dps, boost, acc: 0, t0: Date.now(), run: true }; saveF(); if (boost) syncAll();
+  }
+  function fightTick() {
+    if (MODE !== 'focus' || !F) return; const left = F.dur * 60 - elapsed();
+    if (F.phase === 'break') { if ($('ft')) $('ft').textContent = fmt(Math.max(0, left)); if (left <= 0) { F = null; saveF(); render(); pop('휴식 끝!', '다음 전투 준비'); } return; }
+    if (F.phase !== 'fight' || !F.run) return;
+    if (left <= 0) return victory();
+    const hp = F.hp * (left / (F.dur * 60)); if ($('mhp')) { $('mhp').style.width = (hp / F.hp) * 100 + '%'; $('mhpn').textContent = Math.ceil(hp); $('ft').textContent = fmt(left); }
+    if (Date.now() - fLast > 2600 && $('arena')) { fLast = Date.now(); const crit = Math.random() < 0.18, n = Math.round(F.dps * 2.6 * (crit ? 1.8 : 1)); const d = document.createElement('span'); d.className = 'dmg' + (crit ? ' crit' : ''); d.textContent = (crit ? 'CRIT ' : '') + n; d.style.left = 40 + Math.random() * 20 + '%'; d.style.top = '40px'; $('arena').appendChild(d); setTimeout(() => d.remove(), 950); const mn = $('mn'); if (mn) { mn.classList.remove('hit'); void mn.offsetWidth; mn.classList.add('hit'); } }
+  }
+  function victory() {
+    const m = MON.find((x) => x.id === F.mon), before = stats().lv, coins = Math.round((8 + m.rare * 6) * (F.dur / 25) * (1 + (F.mlv - m.lv) * 0.05));
+    G.st.fmin += F.dur; G.st.kills += 1; G.st.battleC += coins; G.st.dex[m.id] = (G.st.dex[m.id] || 0) + 1;
+    const mn = $('mn'); if (mn) mn.classList.add('die');
+    pop('몬스터 처치!', `+${coins} 코인 · +${F.dur * 2} EXP`); lvCheck(before);
+    const brk = F.dur >= 50 ? 10 : 5; F = { phase: 'break', dur: brk, acc: 0, t0: Date.now(), run: true, mon: m.id }; saveF(); syncAll(); setTimeout(render, 1300);
+  }
+
+  // dex
+  let dexSel = null;
+  V.dex = () => { const seen = Object.keys(G.st.dex).length; head('book', 'MONSTER BOOK', `${seen}/${MON.length}`); const m = dexSel && MON.find((x) => x.id === dexSel), c = m ? G.st.dex[m.id] || 0 : 0;
+    return `${m ? `<div class="dxd panel">${c ? mon(m, 4) : mon(m, 4, 1)}<div class="t"><b>${c ? esc(m.name) : '？？？'}</b> <span class="stars">${'★'.repeat(m.rare)}</span><br><span style="color:var(--dim);font-size:10.5px">출현 Lv.${m.lv}+ · 처치 ${c}회</span><br>${c ? esc(m.lore) : '아직 만나지 못한 몬스터예요.'}</div></div>` : ''}
+      <div class="dexg">${MON.map((x) => { const n = G.st.dex[x.id] || 0; return `<div class="dx ${x.id === dexSel ? 'on' : ''}" data-dex="${x.id}">${mon(x, 3, !n)}<b>${n ? esc(x.name) : '？？？'}</b><small>${n ? n + '회' : 'Lv.' + x.lv}</small></div>`; }).join('')}</div>`; };
+
+  // shop
+  let shopTab = 'magic';
+  V.shop = () => { const s = stats(), st = G.st; head('coin', 'MAGIC SHOP', '');
+    let h = `<div class="wallet">${ico('coin', 2)}<b>${s.coins.toLocaleString()}</b><span>과제 · 출석 · 전투로 모아요</span></div><div class="tabs">${[['magic', '마법 상점'], ['reward', '보상 상점'], ['bag', '내 가방']].map(([k, l]) => `<button class="gbtn ${k === shopTab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+    if (shopTab === 'magic') h += `<div class="items">${ITEMS.map((x) => { const own = st.owned[x.id] || 0, have = own && !x.use; return `<div class="it">${ico(x.i, 3)}<span class="nm">${esc(x.n)}</span><span class="ds">${esc(x.d)}</span>${have ? '<span class="own">보유 중</span>' : `<button class="gbtn" data-buy="${x.id}" ${s.coins < x.p ? 'disabled' : ''}>${coinH(x.p)}</button>`}${x.use && own ? `<span class="own">${own}개 보유</span>` : ''}</div>`; }).join('')}</div>`;
+    if (shopTab === 'reward') h += G.shop.length ? `<div class="items">${G.shop.map((x) => `<div class="it">${ico('gift', 3)}<span class="nm">${esc(x.n)}</span><span class="ds">${esc(x.d)}</span><button class="gbtn" data-rbuy="${x.id}" ${s.coins < x.p ? 'disabled' : ''}>${coinH(x.p)}</button>${st.owned['r:' + x.id] ? `<span class="own">${st.owned['r:' + x.id]}장 보유</span>` : ''}</div>`).join('')}</div>` : `<div class="empty">${ico('gift', 4)}<br>상점 DB에 나만의 보상을 등록해요</div>`;
+    if (shopTab === 'bag') { const list = Object.entries(st.owned).filter(([, n]) => n > 0); h += list.length ? `<div class="items">${list.map(([id, n]) => { const r = id.startsWith('r:'), x = r ? G.shop.find((y) => 'r:' + y.id === id) : ITEMS.find((y) => y.id === id); if (!x) return ''; const eq = !r && x.slot && st.equip[x.slot] === x.id; return `<div class="it ${eq ? 'eq' : ''}">${ico(r ? 'gift' : x.i, 3)}<span class="nm">${esc(x.n)}</span><span class="own">${r || x.use ? n + '개' : eq ? '장착 중' : '보유'}</span>${r ? `<button class="gbtn" data-use="${id}">사용</button>` : x.slot ? `<button class="gbtn" data-equip="${x.id}">${eq ? '해제' : '장착'}</button>` : ''}</div>`; }).join('')}</div>` : `<div class="empty">${ico('bag', 4)}<br>가방이 비어 있어요</div>`; }
+    return h; };
+  async function buy(x, isReward, e) {
+    const s = stats(); if (s.coins < x.p) return pop('코인 부족', ''); if (!(await confirmBox(`<div style="margin-bottom:8px">「${esc(x.n)}」<br>${x.p} 코인에 살까요?</div>`, '구매'))) return;
+    const key = isReward ? 'r:' + x.id : x.id; G.st.spent += x.p; G.st.owned[key] = (G.st.owned[key] || 0) + 1;
+    if (!isReward && x.slot && !G.st.equip[x.slot]) G.st.equip[x.slot] = x.id;
+    sparks(e.clientX, e.clientY); pop('구매 완료!', esc(x.n)); render(); syncAll();
+    if (isReward && !G.demo && G.sinfo.cnt) { x.c += 1; api('PATCH', '/v1/pages/' + x.id, { properties: { [G.sinfo.cnt]: { number: x.c } } }).catch(() => {}); }
+  }
+
+  // ledger
+  let lgM = new Date(); lgM.setDate(1); let lgTy = '지출';
+  const won = (n) => '₩' + Math.round(n).toLocaleString();
+  V.ledger = () => {
+    const y = lgM.getFullYear(), mo = lgM.getMonth(), ym = `${y}-${String(mo + 1).padStart(2, '0')}`, list = G.ledger.filter((x) => (x.d || '').startsWith(ym)).sort((a, b) => (b.d > a.d ? 1 : -1));
+    const inc = list.filter((x) => x.ty === '수입').reduce((a, x) => a + x.a, 0), out = list.filter((x) => x.ty !== '수입').reduce((a, x) => a + x.a, 0), budget = +P('budget') || 0;
+    const cats = {}; list.filter((x) => x.ty !== '수입').forEach((x) => (cats[x.c || '기타'] = (cats[x.c || '기타'] || 0) + x.a)); const cmax = Math.max(1, ...Object.values(cats));
+    head('chest', 'CASH BOOK', budget ? `예산 ${Math.round((out / budget) * 100)}%` : '');
+    const catOpts = (G.linfo.cats && G.linfo.cats.length ? G.linfo.cats : ['식비', '교통', '쇼핑', '생활', '기타']);
+    return `<div class="lg-h"><button class="gbtn" data-lg="-1">◀</button><b>${y}. ${String(mo + 1).padStart(2, '0')}</b><button class="gbtn" data-lg="1">▶</button></div>
+      <div class="sum"><div><small>수입</small><b class="inc">${won(inc)}</b></div><div><small>지출</small><b class="exp">${won(out)}</b></div><div><small>남은 돈</small><b>${won(inc - out)}</b></div></div>
+      ${budget ? `<div class="lbl"><span>이번 달 예산 ${won(budget)}</span><b>${won(Math.max(0, budget - out))} 남음</b></div><div class="bar" style="--c:${out > budget ? 'var(--hp)' : 'var(--acc)'}"><i style="width:${Math.min(100, (out / budget) * 100)}%"></i></div>` : ''}
+      <div class="cats">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div><span>${esc(c)}</span><span class="bar" style="--c:var(--hp)"><i style="width:${(v / cmax) * 100}%"></i></span><span>${won(v)}</span></div>`).join('')}</div>
+      <div style="margin-top:6px">${list.slice(0, 40).map((x) => `<div class="ent"><span class="d">${x.d.slice(5).replace('-', '.')}</span><span class="c">${esc(x.c || x.ty)}</span><span class="t">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</span><span class="a ${x.ty === '수입' ? 'inc' : 'exp'}">${x.ty === '수입' ? '+' : '-'}${Math.round(x.a).toLocaleString()}</span>${EDIT ? `<span class="x" data-ldel="${x.id}">×</span>` : ''}</div>`).join('') || '<div class="empty">기록이 없어요</div>'}</div>
+      ${EDIT ? `<div class="row"><span class="seg" id="seg">${['지출', '수입'].map((t) => `<span class="${t === lgTy ? 'on' : ''}" data-ty="${t}">${t}</span>`).join('')}</span><select class="inp" id="lc">${catOpts.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div><div class="row"><input class="inp grow" id="lt" placeholder="내역"><input class="inp" id="la" type="number" inputmode="numeric" placeholder="금액" style="width:92px"><button class="gbtn" data-a="newl">${ico('plus', 1.5)}</button></div>` : ''}`;
+  };
+
+  // tarot
+  V.tarot = () => { const t = stats().tarot, c = TAROT[t.i], opened = localStorage.getItem('pd-tarot') === dkey() + G.st.name; head('card', 'FORTUNE', dkey().slice(5).replace('-', '.'));
+    return `<div class="tarot"><div class="card ${opened ? 'open' : ''}" id="card"><div class="in"><div class="b">${ico('star', 4, '#f2c35b')}</div><div class="f ${t.rev ? 'rev' : ''}"><span class="num">${c[0]}</span><span class="art">${ico(c[2], 6, '#9a6422')}</span><span class="cn">${esc(c[1])}</span></div></div></div><div class="tinfo">${opened ? `<div class="tn">${esc(c[1])}</div><div class="ud">${t.rev ? '역방향' : '정방향'}</div><div>${esc(t.rev ? c[4] : c[3])}</div><div style="margin-top:6px">LUCK ${[1, 2, 3, 4, 5].map((n) => ico('star', 1.5, n <= t.luck ? 'var(--acc)' : 'var(--f2)')).join('')}</div>` : `<div class="tn">？？？</div><div class="ud">카드를 눌러 뒤집기</div>`}</div></div>`; };
+
+  // diary
+  const MOODS = ['맑음', '흐림', '비', '번개', '무지개'];
+  V.diary = () => { head('book', 'MAGIC JOURNAL', `${G.diary.length}편`);
+    let h = G.diary.slice(0, 30).map((e) => `<div class="ent"><span class="d">${esc((e.d || '').slice(5).replace('-', '.'))}</span>${ico(({ 맑음: 'star', 흐림: 'moon', 비: 'potion', 번개: 'fire', 무지개: 'heart' })[e.mood] || 'pen', 1.5)}<span class="t">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.t || '무제')}</a>` : esc(e.t || '무제')}</span></div>`).join('') || `<div class="empty">${ico('book', 4)}<br>NO LOG</div>`;
+    if (EDIT) h += `<div class="row"><select class="inp" id="dm">${MOODS.map((m) => `<option>${m}</option>`).join('')}</select><input class="inp grow" id="dt" placeholder="오늘의 기록 (Enter)"><button class="gbtn" data-a="newd">${ico('pen', 1.5)}</button></div>`;
+    return h; };
+
+  // badges
+  const BADGES = [['scroll', '첫 과제', '과제 1개', (s) => s.qd >= 1], ['scroll', '모범생', '과제 30개', (s) => s.qd >= 30], ['crown', '수석', '과제 100개', (s) => s.qd >= 100], ['sword', '첫 사냥', '몬스터 1마리', () => G.st.kills >= 1], ['skull', '사냥꾼', '몬스터 30마리', () => G.st.kills >= 30], ['book', '도감 절반', '몬스터 6종', () => Object.keys(G.st.dex).length >= 6], ['clock', '집중 10시간', '집중 600분', () => G.st.fmin >= 600], ['heart', '개근상', '출석 7일', () => G.st.days >= 7], ['moon', '불굴', '연속 7일', () => G.st.streak >= 7], ['coin', '부자', '코인 1000 모으기', (s) => s.earned >= 1000], ['cat', '사역마 친구', '사역마 장착', () => !!G.st.equip.pet], ['star', 'Lv.10', '레벨 10', (s) => s.lv >= 10]];
+  V.badge = () => { const s = stats(), got = BADGES.filter((b) => b[3](s)).length; head('crown', 'ACHIEVEMENT', `${got}/${BADGES.length}`); return `<div class="bdg">${BADGES.map(([i, n, d, f]) => { const on = f(s); return `<div class="bg ${on ? 'on' : 'off'}">${ico(i, 3)}<b>${on ? esc(n) : '？？？'}</b><small>${esc(d)}</small></div>`; }).join('')}</div>`; };
+
+  function render(arg) { const v = V[MODE] || V.profile; $('bd').innerHTML = v(arg && arg.say, arg && arg.opts, arg); pixelate(); if (MODE === 'clock') tickClock(); }
+
+  // ---------- events ----------
+  document.addEventListener('click', async (e) => {
+    const t = (sel) => e.target.closest(sel);
+    let b;
+    if ((b = t('[data-o]'))) { const k = b.dataset.o, back = [['back', 'heart', '돌아가기']];
+      if (k === 'att') { const r = await doAttend(e); render({ say: r ? `좋아, 도장 꾹! 연속 ${G.st.streak}일째일세.\n출석 보상으로 ${r} 코인을 주지.` : '오늘은 이미 도장을 찍었네. 내일 또 오게나.', opts: [['tarot', 'card', '오늘의 점괘'], ...back] }); if (r) pop('출석 완료!', `+${r} 코인`); }
+      else if (k === 'tarot') { const tt = stats().tarot, c = TAROT[tt.i]; localStorage.setItem('pd-tarot', dkey() + G.st.name); render({ say: `오늘 자네의 점괘는… 「${c[1]}」 ${tt.rev ? '역방향' : '정방향'}이로군.\n${tt.rev ? c[4] : c[3]}`, opts: back }); }
+      else if (k === 'quest') { const l = G.quests.filter((q) => !q.done); render({ say: l.length ? `남은 과제는 ${l.length}개일세.\n` + l.slice(0, 3).map((q) => '· ' + q.t).join('\n') + (l.length > 3 ? `\n…외 ${l.length - 3}개` : '') : '모든 과제를 끝냈구먼! 오늘은 푹 쉬게나.', opts: back }); }
+      else if (k === 'chat') render({ say: CHAT[Math.floor(Math.random() * CHAT.length)], opts: [['chat', 'owl', '더 이야기하기'], ...back] });
+      else render(); return; }
+    if ((b = t('[data-a="attend"]'))) { const r = await doAttend(e); if (r) { render(true); pop('출석 완료!', `+${r} 코인`); } return; }
+    if (t('#card')) { if (!$('card').classList.contains('open')) { localStorage.setItem('pd-tarot', dkey() + G.st.name); sparks(e.clientX, e.clientY); render(); setTimeout(() => $('card').classList.add('open'), 30); if (!G.demo) sync({ '오늘의 타로': TAROT[stats().tarot.i][1] + (stats().tarot.rev ? ' (역)' : '') }); } return; }
+    if ((b = t('[data-cal]'))) { calM.setMonth(calM.getMonth() + +b.dataset.cal); render(); return; }
+    if ((b = t('[data-day]'))) { calSel = b.dataset.day; render(); return; }
+    if ((b = t('[data-a="done"]'))) { showDone = !showDone; render(); return; }
+    if ((b = t('[data-q]'))) { if (!EDIT) return; const q = G.quests.find((x) => x.id === b.dataset.q); if (!q) return; const before = stats().lv; q.done = !q.done; render(); if (q.done) { sparks(e.clientX, e.clientY); pop('과제 완료!', `+${QCOIN[q.kind] || 10} 코인 · +${q.rw} EXP`); lvCheck(before); }
+      if (G.demo) return saveDemo(); try { await api('PATCH', '/v1/pages/' + q.id, { properties: { [G.qinfo.done]: { checkbox: q.done } } }); sync(); } catch (er) { q.done = !q.done; render(); pop('저장 실패', esc(er.message)); } return; }
+    if ((b = t('[data-a="newq"]'))) return addQuest();
+    if ((b = t('[data-a="newd"]'))) return addDiary();
+    if ((b = t('[data-dur]'))) { let d = b.dataset.dur; if (d === 'custom') { const v = prompt('몇 분 집중할까요? (5~120)', fDur); if (!v) return; d = Math.max(5, Math.min(120, parseInt(v, 10) || 25)); } fDur = +d; localStorage.setItem('pd-acad-dur', fDur); render(); return; }
+    if ((b = t('[data-f]'))) { const f = b.dataset.f;
+      if (f === 'start') { startBattle(); render(); pop('야생의 몬스터 등장!', esc(MON.find((x) => x.id === F.mon).name)); }
+      if (f === 'pause') { F.acc = elapsed(); F.run = false; saveF(); render(); }
+      if (f === 'resume') { F.t0 = Date.now(); F.run = true; saveF(); render(); }
+      if (f === 'flee') { if (!(await confirmBox('<div style="margin-bottom:8px">전투를 포기할까요?<br><span style="color:var(--dim);font-size:11px">보상 없이 몬스터가 도망가요</span></div>', '포기'))) return; const mn = $('mn'); if (mn) mn.classList.add('run'); F = { phase: 'idle', mon: F.mon }; saveF(); setTimeout(render, 700); }
+      if (f === 'endbreak') { F = null; saveF(); render(); }
+      return; }
+    if ((b = t('[data-dex]'))) { dexSel = dexSel === b.dataset.dex ? null : b.dataset.dex; render(); return; }
+    if ((b = t('[data-tab]'))) { shopTab = b.dataset.tab; render(); return; }
+    if ((b = t('[data-buy]'))) return buy(ITEMS.find((x) => x.id === b.dataset.buy), false, e);
+    if ((b = t('[data-rbuy]'))) return buy(G.shop.find((x) => x.id === b.dataset.rbuy), true, e);
+    if ((b = t('[data-equip]'))) { const x = ITEMS.find((y) => y.id === b.dataset.equip); if (G.st.equip[x.slot] === x.id) delete G.st.equip[x.slot]; else G.st.equip[x.slot] = x.id; render(); syncAll(); return; }
+    if ((b = t('[data-use]'))) { const id = b.dataset.use, x = G.shop.find((y) => 'r:' + y.id === id); if (!(await confirmBox(`<div style="margin-bottom:8px">「${esc(x ? x.n : '보상')}」 쿠폰을 사용할까요?</div>`, '사용'))) return; G.st.owned[id] -= 1; if (G.st.owned[id] <= 0) delete G.st.owned[id]; sparks(e.clientX, e.clientY); pop('보상 사용!', '즐거운 시간 보내요'); render(); syncAll(); return; }
+    if ((b = t('[data-lg]'))) { lgM.setMonth(lgM.getMonth() + +b.dataset.lg); render(); return; }
+    if ((b = t('[data-ty]'))) { lgTy = b.dataset.ty; document.querySelectorAll('#seg span').forEach((s) => s.classList.toggle('on', s === b)); return; }
+    if ((b = t('[data-a="newl"]'))) return addLedger();
+    if ((b = t('[data-ldel]'))) { const x = G.ledger.find((y) => y.id === b.dataset.ldel); if (!x || !(await confirmBox(`<div style="margin-bottom:8px">「${esc(x.t)}」 기록을 지울까요?</div>`, '삭제'))) return; G.ledger.splice(G.ledger.indexOf(x), 1); render(); if (G.demo) return saveDemo(); api('PATCH', '/v1/pages/' + x.id, { in_trash: true }).catch(() => pop('삭제 실패', '')); return; }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.id === 'nt') addQuest(); if (e.target.id === 'dt') addDiary(); if (e.target.id === 'lt' || e.target.id === 'la') addLedger(); });
+  async function addQuest() { const t = $('nt').value.trim(), k = $('nk').value; if (!t) return; const q = { id: 'n' + Date.now(), t, kind: k, done: false, rw: k === '메인' ? 30 : 10, due: '' }; G.quests.push(q); render(); $('nt') && $('nt').focus();
+    if (G.demo) return saveDemo(); const props = { [G.qinfo.tt]: { title: [{ text: { content: t } }] } }; if (G.qinfo.kind) props[G.qinfo.kind] = { select: { name: k } };
+    try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: G.qinfo.id }, properties: props }); q.id = pg.id; } catch (er) { G.quests.pop(); render(); pop('실패', esc(er.message)); } }
+  async function addDiary() { const t = $('dt').value.trim(), m = $('dm').value; if (!t) return; const before = stats().lv, en = { id: 'n' + Date.now(), t, d: dkey(), mood: m }; G.diary.unshift(en); render(); pop('기록 완료!', '+5 코인 · +15 EXP'); lvCheck(before);
+    if (G.demo) return saveDemo(); const props = { [G.dinfo.tt]: { title: [{ text: { content: t } }] } }; if (G.dinfo.dt) props[G.dinfo.dt] = { date: { start: dkey() } }; if (G.dinfo.mood) props[G.dinfo.mood] = { select: { name: m } };
+    try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: G.dinfo.id }, properties: props }); en.id = pg.id; en.url = pg.url; render(); sync(); } catch (er) { G.diary.shift(); render(); pop('실패', esc(er.message)); } }
+  async function addLedger() { const t = $('lt').value.trim(), a = Math.abs(parseFloat($('la').value) || 0), c = $('lc').value; if (!t || !a) { ($('lt').value ? $('la') : $('lt')).focus(); return; }
+    const ym = `${lgM.getFullYear()}-${String(lgM.getMonth() + 1).padStart(2, '0')}`, d = dkey().startsWith(ym) ? dkey() : ym + '-01';
+    const x = { id: 'n' + Date.now(), t, a, ty: lgTy, c, d }; G.ledger.push(x); render(); $('lt') && $('lt').focus();
+    if (G.demo) return saveDemo(); const L = G.linfo, props = { [L.tt]: { title: [{ text: { content: t } }] } }; if (L.am) props[L.am] = { number: a }; if (L.ty) props[L.ty] = { select: { name: lgTy } }; if (L.ca) props[L.ca] = { select: { name: c } }; if (L.dt) props[L.dt] = { date: { start: d } };
+    try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: L.id }, properties: props }); x.id = pg.id; x.url = pg.url; } catch (er) { G.ledger.pop(); render(); pop('실패', esc(er.message)); } }
+
+  (async () => {
+    try { G = await load(); render(); if (MODE === 'clock') setInterval(tickClock, 1000); if (MODE === 'focus') setInterval(fightTick, 500); if (!G.demo && MODE === 'status') sync(); }
+    catch (e) { head('skull', 'ERROR'); $('bd').innerHTML = `<div class="err">${e.status === 401 ? 'API 키가 맞지 않아요.' : e.status === 404 ? 'DB를 찾을 수 없어요. 통합 연결을 확인해 주세요.' : esc(e.message)}</div>`; }
+  })();
+})();
+</script>
+</body>
+</html>
