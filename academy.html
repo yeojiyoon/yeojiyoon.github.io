@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MAGIC ACADEMY</title>
 <!-- 마법학교 RPG 다이어리 위젯
-     mode=profile|status|npc|attend|clock|calendar|quest|focus|dex|shop|ledger|tarot|diary|badge
-     student=학생DB quest=과제DB diary=일지DB bag=가방DB shop=상점DB ledger=가계부DB  t=API키  edit=1  demo=1
+     mode=profile|status|npc|attend|clock|calendar|quest|focus|dex|shop|ledger|tarot|diary|badge|planner|studystat|dday|cashcal|cashstat|budget
+     student=학생DB quest=과제DB diary=일지DB bag=가방DB shop=상점DB ledger=가계부DB study=공부기록DB dday=디데이DB  goal=하루목표(시간)  budgets=식비:300000,교통:50000  save=저축목표  t=API키  edit=1  demo=1
      theme=star|crimson|emerald|sapphire|parchment  col=테두리,배경,글자,강조(hex)  font=galmuri|neodgm  npc=NPC이름  budget=월예산  proxy= -->
 <script src="academy-art.js"></script>
 <style>
@@ -154,6 +154,23 @@
   .ent .d { color: var(--dim); font-size: 10px; width: 34px; flex: none; } .ent .c { font-size: 10px; padding: 0 5px; border: 1px solid var(--f2); color: var(--dim); flex: none; } .ent .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ent .a { flex: none; } .ent a { color: inherit; text-decoration: none; }
   .ent .x { flex: none; cursor: pointer; color: var(--dim); opacity: 0; } .ent:hover .x { opacity: 1; }
   .seg { display: inline-flex; border: 2px solid var(--f2); } .seg span { padding: 0 8px; height: 24px; display: grid; place-items: center; cursor: pointer; } .seg span.on { background: var(--f1); color: var(--deep); }
+  /* planner */
+  .plg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 10px; }
+  @media (max-width: 420px) { .plg { grid-template-columns: 1fr; } }
+  .tt .tr { display: grid; grid-template-columns: 22px repeat(6, 1fr); gap: 1px; margin-bottom: 1px; } .tt .tr span { font-size: 9.5px; color: var(--dim); line-height: 13px; }
+  .tt .tr i { height: 13px; background: var(--panel); border: 1px solid color-mix(in srgb, var(--f2) 40%, transparent); } .tt .tr i:nth-child(4) { border-right-color: var(--f2); }
+  .pr .tot { text-align: center; } .pr .tot small { display: block; color: var(--dim); font-size: 10px; } .pr .tot b { display: block; font-weight: normal; font-size: 18px; color: var(--acc); margin: 2px 0 4px; }
+  .sbj { margin: 8px 0; } .sbj div { display: flex; gap: 6px; align-items: center; font-size: 11px; padding: 2px 0; } .sbj .n { flex: 1; } .dot { width: 9px; height: 9px; flex: none; border: 1px solid var(--deep); }
+  .memo { width: 100%; height: 52px; padding: 5px 7px; resize: vertical; margin-top: 6px; }
+  .wk { display: flex; gap: 6px; height: 130px; align-items: flex-end; margin: 10px 0 6px; padding: 0 4px; border-bottom: 2px solid var(--f2); }
+  .wk .col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; } .wk .stk { width: 70%; flex: 1; display: flex; flex-direction: column-reverse; justify-content: flex-start; } .wk .stk i { display: block; border: 1px solid var(--deep); border-bottom: 0; }
+  .wk small { font-size: 9.5px; color: var(--dim); } .wk small.v { color: var(--acc); }
+  .dd { display: flex; gap: 10px; align-items: center; padding: 7px 8px; margin-bottom: 5px; border: 2px solid var(--f2); background: var(--panel); } .dd b { font-weight: normal; color: var(--acc); font-size: 15px; min-width: 62px; } .dd .t { flex: 1; } .dd .d { color: var(--dim); font-size: 10.5px; }
+  .dd.first { border-color: var(--acc); } .dd.first b { font-size: 20px; } .dd.past { opacity: .5; padding: 3px 8px; } .dd.past b { font-size: 12px; }
+  .cd .mi { font-size: 9px; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+  .mo6 { display: flex; gap: 8px; height: 110px; align-items: flex-end; margin: 10px 0 4px; border-bottom: 2px solid var(--f2); padding: 0 4px; } .mo6 .col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; } .mo6 .pair { flex: 1; width: 100%; display: flex; gap: 2px; align-items: flex-end; justify-content: center; } .mo6 .pair i { width: 38%; display: block; } .mo6 small { font-size: 9.5px; color: var(--dim); }
+  .ib { background: #7fe0a0; } .ob { background: var(--hp); } i.lg { display: inline-block; width: 8px; height: 8px; margin-right: 3px; }
+  .bgt { display: grid; gap: 6px; margin-top: 8px; }
   /* tarot */
   .tarot { display: flex; gap: 14px; align-items: center; }
   .card { flex: none; width: 104px; height: 164px; perspective: 600px; cursor: pointer; } .card .in { position: relative; width: 100%; height: 100%; transition: transform .7s; transform-style: preserve-3d; } .card.open .in { transform: rotateY(180deg); }
@@ -189,7 +206,7 @@
   const PROXY = (P('proxy') || (HOSTED ? location.origin + '/api' : '')).replace(/\/+$/, '');
   const TOKEN = P('t');
   const id32 = (v) => ((v || '').match(/[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [''])[0].replace(/-/g, '');
-  const DB = { student: id32(P('student')), quest: id32(P('quest')), diary: id32(P('diary')), bag: id32(P('bag')), shop: id32(P('shop')), ledger: id32(P('ledger')) };
+  const DB = { student: id32(P('student')), quest: id32(P('quest')), diary: id32(P('diary')), bag: id32(P('bag')), shop: id32(P('shop')), study: id32(P('study')), dday: id32(P('dday')), ledger: id32(P('ledger')) };
   const DEMO = P('demo') === '1' || !PROXY || !DB.student;
   const EDIT = DEMO || P('edit') === '1';
   const MODE = P('mode', 'profile');
@@ -259,8 +276,12 @@
     const diary = await L('diary', (D, rs) => { const tt = pk(D.props, 'title'), dt = pk(D.props, 'date'), mood = pk(D.props, 'select'); dinfo = { id: D.id, tt, dt, mood }; return rs.map((r) => ({ id: r.id, url: r.url, t: val(r.properties[tt]), d: val(r.properties[dt]) || r.created_time.slice(0, 10), mood: val(r.properties[mood]) })).sort((a, b) => (b.d > a.d ? 1 : -1)); });
     const bag = await L('bag', (B, rs) => rs.length);
     const shop = await L('shop', (Sh, rs) => { const tt = pk(Sh.props, 'title'), pr = pk(Sh.props, 'number', /가격|price|코인/i), ds_ = pk(Sh.props, 'rich_text'), cnt = pk(Sh.props, 'number', /구매|횟수|count/i); sinfo = { id: Sh.id, cnt: cnt !== pr ? cnt : '' }; return rs.map((r) => ({ id: r.id, n: val(r.properties[tt]), p: +val(r.properties[pr]) || 0, d: val(r.properties[ds_]) || '', c: sinfo.cnt ? +val(r.properties[sinfo.cnt]) || 0 : 0 })); });
-    const ledger = await L('ledger', (Lg, rs) => { const tt = pk(Lg.props, 'title'), am = pk(Lg.props, 'number', /금액|amount/i), ty = pk(Lg.props, 'select', /구분|유형|type/i), ca = Object.keys(Lg.props).find((k) => Lg.props[k].type === 'select' && k !== ty), dt = pk(Lg.props, 'date'); linfo = { id: Lg.id, tt, am, ty, ca, dt, cats: ca ? (Lg.props[ca].select.options || []).map((o) => o.name) : [] }; return rs.map((r) => ({ id: r.id, url: r.url, t: val(r.properties[tt]), a: +val(r.properties[am]) || 0, ty: val(r.properties[ty]) || '지출', c: ca ? val(r.properties[ca]) : '', d: val(r.properties[dt]) || r.created_time.slice(0, 10) })); });
-    return { st, quests, qinfo, diary, dinfo, bag, shop, sinfo, ledger, linfo };
+    const ledger = await L('ledger', (Lg, rs) => { const tt = pk(Lg.props, 'title'), am = pk(Lg.props, 'number', /금액|amount/i), ty = pk(Lg.props, 'select', /구분|유형|type/i), ca = pk(Lg.props, 'select', /분류|카테고리|category/i), pm = Object.keys(Lg.props).find((k) => Lg.props[k].type === 'select' && /결제|수단|pay/i.test(k)), dt = pk(Lg.props, 'date'); const ca2 = ca !== ty && ca !== pm ? ca : Object.keys(Lg.props).find((k) => Lg.props[k].type === 'select' && k !== ty && k !== pm); linfo = { id: Lg.id, tt, am, ty, ca: ca2, pm, dt, cats: ca2 ? (Lg.props[ca2].select.options || []).map((o) => o.name) : [], pms: pm ? (Lg.props[pm].select.options || []).map((o) => o.name) : [] }; return rs.map((r) => ({ id: r.id, url: r.url, t: val(r.properties[tt]), a: +val(r.properties[am]) || 0, ty: val(r.properties[ty]) || '지출', c: linfo.ca ? val(r.properties[linfo.ca]) : '', pm: pm ? val(r.properties[pm]) : '', d: val(r.properties[dt]) || r.created_time.slice(0, 10) })); });
+    let yinfo = {}, subjects = [], zinfo = {};
+    const NC = { default: '#c9c2e6', gray: '#b8b8c8', brown: '#d8b293', orange: '#ffb47e', yellow: '#f6d35e', green: '#8ddba8', blue: '#8cc6ff', purple: '#c5a6ff', pink: '#ff9fcf', red: '#ff8f8f' };
+    const study = await L('study', (Y, rs) => { const tt = pk(Y.props, 'title'), sj = pk(Y.props, 'select', /과목|subject/i), mn = pk(Y.props, 'number', /분|시간|min/i), dt = pk(Y.props, 'date'); yinfo = { id: Y.id, tt, sj, mn, dt }; subjects = sj ? (Y.props[sj].select.options || []).map((o) => ({ n: o.name, c: NC[o.color] || NC.default })) : []; return rs.map((r) => ({ id: r.id, s: val(r.properties[sj]) || '공부', m: +val(r.properties[mn]) || 0, d: val(r.properties[dt]) || r.created_time })); });
+    const ddays = await L('dday', (Z, rs) => { const tt = pk(Z.props, 'title'), dt = pk(Z.props, 'date'); zinfo = { id: Z.id, tt, dt }; return rs.map((r) => ({ id: r.id, t: val(r.properties[tt]), d: val(r.properties[dt]) })).filter((x) => x.d); });
+    return { st, quests, qinfo, diary, dinfo, bag, shop, sinfo, ledger, linfo, study, yinfo, subjects, ddays, zinfo };
   }
   function demo() {
     const sv = J(localStorage.getItem('pd-acad-demo'), null); if (sv) return sv;
@@ -269,7 +290,10 @@
       quests: [['마법약 레포트 제출', '메인', 1, dd(-2)], ['천문학 관측 일지', '메인', 0, dd(-4)], ['도서관 책 반납', '서브', 1, ''], ['빗자루 연습', '서브', 0, dd(-1)], ['아침 스트레칭', '일일', 1, ''], ['물 2L 마시기', '일일', 0, ''], ['주문 단어 10개 외우기', '일일', 0, '']].map(([tt, k, d, du], i) => ({ id: 'q' + i, t: tt, kind: k, done: !!d, rw: k === '메인' ? 30 : 10, due: du })),
       diary: [{ id: 'd1', t: '첫 비행 수업!', d: dd(1), mood: '맑음' }, { id: 'd2', t: '도서관에서 길을 잃었다', d: dd(3), mood: '흐림' }, { id: 'd3', t: '시험 끝!', d: dd(6), mood: '무지개' }], bag: 9,
       shop: [{ id: 's1', n: '유튜브 30분 보기', p: 50, d: '진짜 보상' }, { id: 's2', n: '디저트 먹기', p: 120, d: '' }, { id: 's3', n: '하루 쉬기', p: 500, d: '' }], sinfo: {},
-      ledger: [['용돈', 300000, '수입', '용돈', ym + '01'], ['점심', 8500, '지출', '식비', ym + '03'], ['버스', 1500, '지출', '교통', ym + '03'], ['문구', 12000, '지출', '쇼핑', ym + '05'], ['카페', 5800, '지출', '식비', ym + '07'], ['알바', 120000, '수입', '월급', ym + '08'], ['책', 18000, '지출', '생활', ym + '09']].map(([tt, a, ty, c, d], i) => ({ id: 'l' + i, t: tt, a, ty, c, d })), linfo: { cats: ['식비', '교통', '쇼핑', '생활', '용돈', '월급', '기타'] } };
+      ledger: [['용돈', 300000, '수입', '용돈', ym + '01'], ['점심', 8500, '지출', '식비', ym + '03'], ['버스', 1500, '지출', '교통', ym + '03'], ['문구', 12000, '지출', '쇼핑', ym + '05'], ['카페', 5800, '지출', '식비', ym + '07'], ['알바', 120000, '수입', '월급', ym + '08'], ['책', 18000, '지출', '생활', ym + '09'], ['적금', 100000, '지출', '저축', ym + '10']].map(([tt, a, ty, c, d], i) => ({ id: 'l' + i, t: tt, a, ty, c, d, pm: ['카드', '현금', '계좌이체'][i % 3] })), linfo: { cats: ['식비', '교통', '쇼핑', '생활', '저축', '용돈', '월급', '기타'], pms: ['카드', '현금', '계좌이체'] },
+      subjects: [{ n: '마법약', c: '#ff9fcf' }, { n: '천문학', c: '#8cc6ff' }, { n: '고대 룬', c: '#c5a6ff' }, { n: '비행', c: '#8ddba8' }],
+      study: (() => { const o = []; for (let k = 0; k < 9; k++) { const day = new Date(t.getTime() - k * 864e5); [[9, 0, '마법약', 50], [10, 10, '천문학', 25], [14, 0, '고대 룬', 50], [16, 30, '비행', 25], [20, 0, '마법약', 50]].forEach(([h, mi, sj, m], j) => { if ((k + j) % 3 === 2) return; const st = new Date(day); st.setHours(h, mi, 0, 0); if (st > t) return; o.push({ id: 'y' + k + j, s: sj, m, d: st.toISOString() }); }); } return o; })(),
+      ddays: [{ id: 'z1', t: '기말 시험', d: dd(-12) }, { id: 'z2', t: '마법약 레포트', d: dd(-3) }, { id: 'z3', t: '방학', d: dd(-30) }] };
   }
   const saveDemo = () => { try { localStorage.setItem('pd-acad-demo', JSON.stringify(G)); } catch (e) {} };
   function stats() {
@@ -392,7 +416,14 @@
   const FK = 'pd-acad-focus:' + (DB.student || 'demo');
   let F = J(localStorage.getItem(FK), null), fTimer = null, fLast = 0;
   const saveF = () => { try { F ? localStorage.setItem(FK, JSON.stringify(F)) : localStorage.removeItem(FK); } catch (e) {} };
-  let fDur = +(localStorage.getItem('pd-acad-dur') || 25);
+  let fDur = +(localStorage.getItem('pd-acad-dur') || 25), fSub = localStorage.getItem('pd-acad-sub') || '';
+  const subjList = () => { const l = (G.subjects || []).map((x) => x.n); return l.length ? l : ['공부']; };
+  async function logStudy(sub, min, startMs) {
+    if (min < 1) return; const x = { id: 'y' + Date.now(), s: sub, m: Math.round(min), d: new Date(startMs).toISOString() }; (G.study = G.study || []).push(x);
+    if (G.demo || !G.yinfo || !G.yinfo.id) { saveDemo(); return; }
+    const Y = G.yinfo, props = { [Y.tt]: { title: [{ text: { content: `${sub} ${x.m}분` } }] } }; if (Y.sj) props[Y.sj] = { select: { name: sub } }; if (Y.mn) props[Y.mn] = { number: x.m }; if (Y.dt) props[Y.dt] = { date: { start: x.d } };
+    try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: Y.id }, properties: props }); x.id = pg.id; } catch (e) {}
+  }
   function pickMonster(lv) { const pool = MON.filter((m) => m.lv <= Math.max(1, lv)); const w = pool.map((m, i) => 1 + i * 0.6); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; } return pool[pool.length - 1]; }
   const power = () => { const s = stats(); return Math.round(8 + s.S.MAG * 1.2 + s.lv * 2); };
   const elapsed = () => (F ? F.acc + (F.run ? (Date.now() - F.t0) / 1000 : 0) : 0);
@@ -402,19 +433,20 @@
       return `<div class="arena"><div class="fl"></div><div class="sh"></div><div class="mn bob">${mon(m || pickMonster(s.lv), 5, 1)}</div><div class="tag"><b>？？？</b></div></div>
         <div class="ftm"><div class="big">${String(fDur).padStart(2, '0')}:00</div><div class="s">집중하면 몬스터가 쓰러져요</div></div>
         <div class="durs">${[15, 25, 50].map((d) => `<button class="gbtn ${d === fDur ? 'on' : ''}" data-dur="${d}">${d}분</button>`).join('')}<button class="gbtn ${![15, 25, 50].includes(fDur) ? 'on' : ''}" data-dur="custom">직접</button></div>
+        <div class="row" style="justify-content:center"><span style="color:var(--dim)">과목</span><select class="inp" id="fsub">${subjList().map((x) => `<option ${x === fSub ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
         <div class="fbtns"><button class="gbtn big" data-f="start">${ico('sword', 1.5)}전투 시작</button></div>${G.st.owned.potion ? `<div class="s" style="text-align:center;color:var(--dim);font-size:10.5px;margin-top:6px">집중 물약 ${G.st.owned.potion}개 · 시작할 때 자동 사용</div>` : ''}`; }
     if (F.phase === 'break') { const left = Math.max(0, F.dur * 60 - elapsed()); head('potion', 'REST', '휴식 시간'); return `<div class="arena"><div class="fl"></div><div class="mn bob">${spr(G.st.por, 4)}</div><div class="tag"><b>휴식 중</b></div></div><div class="ftm"><div class="big" id="ft">${fmt(left)}</div><div class="s">물 한 잔 마시고 기지개!</div></div><div class="fbtns"><button class="gbtn" data-f="endbreak">휴식 끝</button></div>`; }
     const m = MON.find((x) => x.id === F.mon), left = Math.max(0, F.dur * 60 - elapsed()), hp = Math.max(0, F.hp * (left / (F.dur * 60)));
     head('sword', 'FOCUS BATTLE', `${esc(m.name)} Lv.${F.mlv}`);
     return `<div class="arena" id="arena"><div class="fl"></div><div class="sh"></div><div class="mn bob" id="mn">${mon(m, 5)}</div><div class="tag"><b>${esc(m.name)}</b><div class="bar" style="--c:var(--hp)"><i id="mhp" style="width:${(hp / F.hp) * 100}%"></i></div><span id="mhpn">${Math.ceil(hp)}</span></div></div>
-      <div class="ftm"><div class="big" id="ft">${fmt(left)}</div><div class="s">${F.run ? `초당 ${F.dps} 대미지${F.boost ? ' · 물약 효과' : ''}` : '일시정지 · 몬스터가 기다리고 있어요'}</div></div>
+      <div class="ftm"><div class="big" id="ft">${fmt(left)}</div><div class="s">${esc(F.sub || '')} · ${F.run ? `초당 ${F.dps} 대미지${F.boost ? ' · 물약 효과' : ''}` : '일시정지 · 몬스터가 기다리고 있어요'}</div></div>
       <div class="fbtns"><button class="gbtn" data-f="${F.run ? 'pause' : 'resume'}">${F.run ? '일시정지' : '계속하기'}</button><button class="gbtn" data-f="flee">포기</button></div>`;
   };
   const fmt = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   function startBattle() {
     const s = stats(), m = pickMonster(s.lv), boost = (G.st.owned.potion || 0) > 0;
     if (boost) { G.st.owned.potion -= 1; if (!G.st.owned.potion) delete G.st.owned.potion; }
-    const dps = Math.round(power() * (boost ? 1.5 : 1)); F = { phase: 'fight', mon: m.id, mlv: Math.max(m.lv, s.lv + Math.floor(Math.random() * 3) - 1), dur: fDur, hp: dps * fDur * 60, dps, boost, acc: 0, t0: Date.now(), run: true }; saveF(); if (boost) syncAll();
+    const sub = ($('fsub') && $('fsub').value) || subjList()[0]; fSub = sub; localStorage.setItem('pd-acad-sub', sub); const dps = Math.round(power() * (boost ? 1.5 : 1)); F = { sub, start: Date.now(), phase: 'fight', mon: m.id, mlv: Math.max(m.lv, s.lv + Math.floor(Math.random() * 3) - 1), dur: fDur, hp: dps * fDur * 60, dps, boost, acc: 0, t0: Date.now(), run: true }; saveF(); if (boost) syncAll();
   }
   function fightTick() {
     if (MODE !== 'focus' || !F) return; const left = F.dur * 60 - elapsed();
@@ -426,7 +458,7 @@
   }
   function victory() {
     const m = MON.find((x) => x.id === F.mon), before = stats().lv, coins = Math.round((8 + m.rare * 6) * (F.dur / 25) * (1 + (F.mlv - m.lv) * 0.05));
-    G.st.fmin += F.dur; G.st.kills += 1; G.st.battleC += coins; G.st.dex[m.id] = (G.st.dex[m.id] || 0) + 1;
+    logStudy(F.sub || subjList()[0], F.dur, F.start || Date.now() - F.dur * 6e4); G.st.fmin += F.dur; G.st.kills += 1; G.st.battleC += coins; G.st.dex[m.id] = (G.st.dex[m.id] || 0) + 1;
     const mn = $('mn'); if (mn) mn.classList.add('die');
     pop('몬스터 처치!', `+${coins} 코인 · +${F.dur * 2} EXP`); lvCheck(before);
     const brk = F.dur >= 50 ? 10 : 5; F = { phase: 'break', dur: brk, acc: 0, t0: Date.now(), run: true, mon: m.id }; saveF(); syncAll(); setTimeout(render, 1300);
@@ -467,8 +499,8 @@
       <div class="sum"><div><small>수입</small><b class="inc">${won(inc)}</b></div><div><small>지출</small><b class="exp">${won(out)}</b></div><div><small>남은 돈</small><b>${won(inc - out)}</b></div></div>
       ${budget ? `<div class="lbl"><span>이번 달 예산 ${won(budget)}</span><b>${won(Math.max(0, budget - out))} 남음</b></div><div class="bar" style="--c:${out > budget ? 'var(--hp)' : 'var(--acc)'}"><i style="width:${Math.min(100, (out / budget) * 100)}%"></i></div>` : ''}
       <div class="cats">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div><span>${esc(c)}</span><span class="bar" style="--c:var(--hp)"><i style="width:${(v / cmax) * 100}%"></i></span><span>${won(v)}</span></div>`).join('')}</div>
-      <div style="margin-top:6px">${list.slice(0, 40).map((x) => `<div class="ent"><span class="d">${x.d.slice(5).replace('-', '.')}</span><span class="c">${esc(x.c || x.ty)}</span><span class="t">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</span><span class="a ${x.ty === '수입' ? 'inc' : 'exp'}">${x.ty === '수입' ? '+' : '-'}${Math.round(x.a).toLocaleString()}</span>${EDIT ? `<span class="x" data-ldel="${x.id}">×</span>` : ''}</div>`).join('') || '<div class="empty">기록이 없어요</div>'}</div>
-      ${EDIT ? `<div class="row"><span class="seg" id="seg">${['지출', '수입'].map((t) => `<span class="${t === lgTy ? 'on' : ''}" data-ty="${t}">${t}</span>`).join('')}</span><select class="inp" id="lc">${catOpts.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div><div class="row"><input class="inp grow" id="lt" placeholder="내역"><input class="inp" id="la" type="number" inputmode="numeric" placeholder="금액" style="width:92px"><button class="gbtn" data-a="newl">${ico('plus', 1.5)}</button></div>` : ''}`;
+      <div style="margin-top:6px">${list.slice(0, 40).map((x) => `<div class="ent"><span class="d">${x.d.slice(5).replace('-', '.')}</span><span class="c">${esc(x.c || x.ty)}</span>${x.pm ? `<span class="c">${esc(x.pm)}</span>` : ''}<span class="t">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</span><span class="a ${x.ty === '수입' ? 'inc' : 'exp'}">${x.ty === '수입' ? '+' : '-'}${Math.round(x.a).toLocaleString()}</span>${EDIT ? `<span class="x" data-ldel="${x.id}">×</span>` : ''}</div>`).join('') || '<div class="empty">기록이 없어요</div>'}</div>
+      ${EDIT ? `<div class="row"><span class="seg" id="seg">${['지출', '수입'].map((t) => `<span class="${t === lgTy ? 'on' : ''}" data-ty="${t}">${t}</span>`).join('')}</span><select class="inp" id="lc">${catOpts.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div><div class="row">${(G.linfo.pms || []).length ? `<select class="inp" id="lp">${G.linfo.pms.map((c) => `<option>${esc(c)}</option>`).join('')}</select>` : ''}<input class="inp" id="ld" type="date" value="${dkey().startsWith(ym) ? dkey() : ym + '-01'}" style="width:118px"></div><div class="row"><input class="inp grow" id="lt" placeholder="내역"><input class="inp" id="la" type="number" inputmode="numeric" placeholder="금액" style="width:92px"><button class="gbtn" data-a="newl">${ico('plus', 1.5)}</button></div>` : ''}`;
   };
 
   // tarot
@@ -485,6 +517,89 @@
   // badges
   const BADGES = [['scroll', '첫 과제', '과제 1개', (s) => s.qd >= 1], ['scroll', '모범생', '과제 30개', (s) => s.qd >= 30], ['crown', '수석', '과제 100개', (s) => s.qd >= 100], ['sword', '첫 사냥', '몬스터 1마리', () => G.st.kills >= 1], ['skull', '사냥꾼', '몬스터 30마리', () => G.st.kills >= 30], ['book', '도감 절반', '몬스터 6종', () => Object.keys(G.st.dex).length >= 6], ['clock', '집중 10시간', '집중 600분', () => G.st.fmin >= 600], ['heart', '개근상', '출석 7일', () => G.st.days >= 7], ['moon', '불굴', '연속 7일', () => G.st.streak >= 7], ['coin', '부자', '코인 1000 모으기', (s) => s.earned >= 1000], ['cat', '사역마 친구', '사역마 장착', () => !!G.st.equip.pet], ['star', 'Lv.10', '레벨 10', (s) => s.lv >= 10]];
   V.badge = () => { const s = stats(), got = BADGES.filter((b) => b[3](s)).length; head('crown', 'ACHIEVEMENT', `${got}/${BADGES.length}`); return `<div class="bdg">${BADGES.map(([i, n, d, f]) => { const on = f(s); return `<div class="bg ${on ? 'on' : 'off'}">${ico(i, 3)}<b>${on ? esc(n) : '？？？'}</b><small>${esc(d)}</small></div>`; }).join('')}</div>`; };
+
+
+  // ---------- study planner ----------
+  const subjColor = (n) => { const x = (G.subjects || []).find((y) => y.n === n); if (x) return x.c; const pal = ['#ff9fcf', '#8cc6ff', '#c5a6ff', '#8ddba8', '#f6d35e', '#ffb47e']; return pal[hash(n) % pal.length]; };
+  const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60 ? (m % 60) + '분' : ''}` : `${Math.round(m)}분`).trim();
+  const dayStudy = (k) => (G.study || []).filter((x) => dkey(new Date(x.d)) === k);
+  const ddayTxt = (d) => { const n = Math.round((new Date(d + 'T00:00:00') - new Date(dkey() + 'T00:00:00')) / 864e5); return n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`; };
+  let plDay = dkey();
+  V.planner = () => {
+    const ss = dayStudy(plDay), tot = ss.reduce((a, x) => a + x.m, 0), goal = (+P('goal') || 4) * 60;
+    const bySub = {}; ss.forEach((x) => (bySub[x.s] = (bySub[x.s] || 0) + x.m));
+    const cells = {}; ss.forEach((x) => { const st = new Date(x.d); let c = st.getHours() * 6 + Math.floor(st.getMinutes() / 10); for (let k = 0; k < Math.ceil(x.m / 10); k++) cells[c + k] = x.s; });
+    const dd = (G.ddays || []).filter((z) => z.d >= dkey()).sort((a, b) => (a.d > b.d ? 1 : -1)).slice(0, 3);
+    const todo = G.quests.filter((q) => (q.due && q.due.slice(0, 10) === plDay) || q.kind === '일일');
+    const dt = new Date(plDay + 'T00:00:00');
+    head('cal', 'STUDY PLANNER', dd.map((z) => `${esc(z.t)} ${ddayTxt(z.d)}`).join(' · '));
+    return `<div class="cal-h"><button class="gbtn" data-pl="-1">◀</button><b>${dt.getMonth() + 1}월 ${dt.getDate()}일 (${WD[dt.getDay()]})</b><button class="gbtn" data-pl="1">▶</button></div>
+      <div class="plg"><div class="tt">${Array.from({ length: 19 }, (_, i) => i + 6).map((h) => `<div class="tr"><span>${String(h % 24).padStart(2, '0')}</span>${Array.from({ length: 6 }, (_, j) => { const s = cells[(h % 24) * 6 + j]; return `<i ${s ? `style="background:${subjColor(s)}" title="${esc(s)}"` : ''}></i>`; }).join('')}</div>`).join('')}</div>
+      <div class="pr"><div class="panel tot"><small>오늘 공부</small><b>${hm(tot)}</b><div class="bar"><i style="width:${Math.min(100, (tot / goal) * 100)}%"></i></div><small>목표 ${hm(goal)} · ${Math.round((tot / goal) * 100)}%</small></div>
+      <div class="sbj">${Object.entries(bySub).sort((a, b) => b[1] - a[1]).map(([n, m]) => `<div><span class="dot" style="background:${subjColor(n)}"></span><span class="n">${esc(n)}</span><span>${hm(m)}</span></div>`).join('') || '<div style="color:var(--dim)">기록 없음</div>'}</div>
+      <div class="grp"><h5>${ico('scroll', 1.5)}오늘 할 일<span>${todo.filter((q) => q.done).length}/${todo.length}</span></h5>${todo.map((q) => `<div class="q ${q.done ? 'done' : ''}"><span class="ck" data-q="${q.id}">${q.done ? ico('check', 1.5, 'var(--deep)') : ''}</span><span class="t">${esc(q.t)}</span></div>`).join('') || '<div class="q"><span class="t" style="color:var(--dim)">없음</span></div>'}</div>
+      <textarea class="inp memo" id="memo" placeholder="오늘의 한마디">${esc(localStorage.getItem('pd-acad-memo:' + plDay) || '')}</textarea></div></div>`;
+  };
+  let wkOff = 0;
+  V.studystat = () => {
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i + wkOff * 7); return dkey(d); });
+    const per = days.map((k) => { const o = {}; dayStudy(k).forEach((x) => (o[x.s] = (o[x.s] || 0) + x.m)); return o; });
+    const tots = per.map((o) => Object.values(o).reduce((a, b) => a + b, 0)), mx = Math.max(60, ...tots), wk = tots.reduce((a, b) => a + b, 0);
+    const sub = {}; per.forEach((o) => Object.entries(o).forEach(([k, v]) => (sub[k] = (sub[k] || 0) + v))); const smx = Math.max(1, ...Object.values(sub));
+    const ym = dkey().slice(0, 7), mon = (G.study || []).filter((x) => dkey(new Date(x.d)).startsWith(ym)).reduce((a, x) => a + x.m, 0);
+    let streak = 0; for (let i = 0; i < 400; i++) { const d = new Date(); d.setDate(d.getDate() - i); if (dayStudy(dkey(d)).length) streak++; else if (i > 0) break; }
+    head('clock', 'STUDY REPORT', `연속 ${streak}일`);
+    return `<div class="cal-h"><button class="gbtn" data-wk="-1">◀</button><b>${days[0].slice(5).replace('-', '.')} ~ ${days[6].slice(5).replace('-', '.')}</b><button class="gbtn" data-wk="1" ${wkOff >= 0 ? 'disabled' : ''}>▶</button></div>
+      <div class="sum"><div><small>이번 주</small><b>${hm(wk)}</b></div><div><small>하루 평균</small><b>${hm(Math.round(wk / 7))}</b></div><div><small>이번 달</small><b>${hm(mon)}</b></div></div>
+      <div class="wk">${days.map((k, i) => `<div class="col"><div class="stk">${Object.entries(per[i]).map(([s, m]) => `<i style="height:${(m / mx) * 100}%;background:${subjColor(s)}" title="${esc(s)} ${hm(m)}"></i>`).join('')}</div><small>${WD[new Date(k + 'T00:00:00').getDay()]}</small><small class="v">${tots[i] ? Math.round(tots[i] / 6) / 10 + 'h' : ''}</small></div>`).join('')}</div>
+      <div class="cats">${Object.entries(sub).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<div><span>${esc(s)}</span><span class="bar" style="--c:${subjColor(s)}"><i style="width:${(v / smx) * 100}%"></i></span><span>${hm(v)}</span></div>`).join('') || '<div class="empty">이번 주 기록이 없어요</div>'}</div>`;
+  };
+  V.dday = () => {
+    const l = (G.ddays || []).slice().sort((a, b) => (a.d > b.d ? 1 : -1)), up = l.filter((z) => z.d >= dkey()), past = l.filter((z) => z.d < dkey()).reverse();
+    head('star', 'D-DAY', `${up.length}개`);
+    let h = up.map((z, i) => `<div class="dd ${i === 0 ? 'first' : ''}"><b>${ddayTxt(z.d)}</b><span class="t">${esc(z.t)}</span><span class="d">${z.d.slice(5).replace('-', '.')}</span></div>`).join('') || `<div class="empty">${ico('star', 4)}<br>다가오는 D-day가 없어요</div>`;
+    if (past.length) h += `<div style="margin-top:8px;color:var(--dim);font-size:10.5px">지난 일정</div>` + past.slice(0, 3).map((z) => `<div class="dd past"><b>${ddayTxt(z.d)}</b><span class="t">${esc(z.t)}</span></div>`).join('');
+    if (EDIT) h += `<div class="row"><input class="inp grow" id="zt" placeholder="이름 (시험, 마감…)"><input class="inp" id="zd" type="date" style="width:128px"><button class="gbtn" data-a="newz">${ico('plus', 1.5)}</button></div>`;
+    return h;
+  };
+  // ---------- cash extras ----------
+  const monthOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  let ccM = new Date(); ccM.setDate(1); let ccSel = dkey();
+  V.cashcal = () => {
+    const y = ccM.getFullYear(), mo = ccM.getMonth(), first = new Date(y, mo, 1).getDay(), by = {};
+    G.ledger.forEach((x) => { const o = (by[x.d.slice(0, 10)] = by[x.d.slice(0, 10)] || { i: 0, o: 0 }); x.ty === '수입' ? (o.i += x.a) : (o.o += x.a); });
+    const mx = Math.max(1, ...Object.entries(by).filter(([k]) => k.startsWith(monthOf(ccM))).map(([, v]) => v.o));
+    const cells = []; for (let i = 0; i < 42; i++) { const dt = new Date(y, mo, i - first + 1); if (i >= 35 && dt.getMonth() !== mo) break; cells.push(dt); }
+    const sel = G.ledger.filter((x) => x.d.slice(0, 10) === ccSel), k2 = (n) => (n >= 10000 ? Math.round(n / 1000) / 10 + '만' : n.toLocaleString());
+    head('cal', 'CASH CALENDAR', '');
+    return `<div class="cal-h"><button class="gbtn" data-cc="-1">◀</button><b>${y}. ${String(mo + 1).padStart(2, '0')}</b><button class="gbtn" data-cc="1">▶</button></div><div class="cg">${WD.map((w, i) => `<div class="w ${i === 0 ? 'sun' : ''}">${w}</div>`).join('')}${cells.map((dt) => { const k = dkey(dt), v = by[k]; return `<div class="cd ${dt.getMonth() !== mo ? 'out' : ''} ${k === dkey() ? 'today' : ''} ${k === ccSel ? 'sel' : ''} ${dt.getDay() === 0 ? 'sun' : ''}" data-ccd="${k}" style="${v && v.o ? `background:color-mix(in srgb, var(--hp) ${Math.round(8 + (v.o / mx) * 40)}%, transparent)` : ''}"><span class="n">${dt.getDate()}</span>${v ? `${v.i ? `<div class="mi inc">+${k2(v.i)}</div>` : ''}${v.o ? `<div class="mi exp">-${k2(v.o)}</div>` : ''}` : ''}</div>`; }).join('')}</div>
+      <div class="cal-l">${sel.length ? sel.map((x) => `<div><span class="c" style="font-size:10px;color:var(--dim)">${esc(x.c || x.ty)}</span><span style="flex:1">${esc(x.t)}</span><span class="${x.ty === '수입' ? 'inc' : 'exp'}">${x.ty === '수입' ? '+' : '-'}${x.a.toLocaleString()}</span></div>`).join('') : `<div style="color:var(--dim)">${ccSel.slice(5).replace('-', '.')} · 기록 없음</div>`}</div>`;
+  };
+  V.cashstat = () => {
+    const ms = Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5 + i); return monthOf(d); });
+    const io = ms.map((m) => { const l = G.ledger.filter((x) => x.d.startsWith(m)); return { i: l.filter((x) => x.ty === '수입').reduce((a, x) => a + x.a, 0), o: l.filter((x) => x.ty !== '수입').reduce((a, x) => a + x.a, 0) }; });
+    const mx = Math.max(1, ...io.flatMap((x) => [x.i, x.o])), cur = G.ledger.filter((x) => x.d.startsWith(ms[5]) && x.ty !== '수입');
+    const day = new Date().getDate(), avg = io[5].o / day, prev = io[4].o, diff = io[5].o - prev;
+    const pm = {}; cur.forEach((x) => (pm[x.pm || '기타'] = (pm[x.pm || '기타'] || 0) + x.a)); const pmx = Math.max(1, ...Object.values(pm));
+    const top = cur.slice().sort((a, b) => b.a - a.a).slice(0, 3);
+    const goal = +P('save') || 0, saved = G.ledger.filter((x) => /저축|적금|투자/.test(x.c || '')).reduce((a, x) => a + x.a, 0);
+    head('chest', 'CASH REPORT', '');
+    return `<div class="sum"><div><small>하루 평균 지출</small><b class="exp">${won(avg)}</b></div><div><small>지난달 대비</small><b class="${diff > 0 ? 'exp' : 'inc'}">${diff > 0 ? '+' : ''}${won(diff)}</b></div><div><small>이번 달 남은 돈</small><b>${won(io[5].i - io[5].o)}</b></div></div>
+      <div class="mo6">${ms.map((m, i) => `<div class="col"><div class="pair"><i class="ib" style="height:${(io[i].i / mx) * 100}%"></i><i class="ob" style="height:${(io[i].o / mx) * 100}%"></i></div><small>${+m.slice(5)}월</small></div>`).join('')}</div>
+      <div style="display:flex;gap:10px;font-size:10px;color:var(--dim);justify-content:center"><span><i class="lg ib"></i>수입</span><span><i class="lg ob"></i>지출</span></div>
+      ${goal ? `<div class="lbl"><span>저축 목표 ${won(goal)}</span><b>${won(saved)} · ${Math.round((saved / goal) * 100)}%</b></div><div class="bar" style="--c:#7fe0a0"><i style="width:${Math.min(100, (saved / goal) * 100)}%"></i></div>` : ''}
+      <div class="lbl"><span>결제수단</span></div><div class="cats">${Object.entries(pm).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><span>${esc(k)}</span><span class="bar"><i style="width:${(v / pmx) * 100}%"></i></span><span>${won(v)}</span></div>`).join('') || '<div style="color:var(--dim)">기록 없음</div>'}</div>
+      <div class="lbl"><span>이번 달 큰 지출</span></div>${top.map((x) => `<div class="ent"><span class="d">${x.d.slice(5).replace('-', '.')}</span><span class="t">${esc(x.t)}</span><span class="a exp">-${x.a.toLocaleString()}</span></div>`).join('')}`;
+  };
+  V.budget = () => {
+    const ym = monthOf(new Date()), out = {}; G.ledger.filter((x) => x.d.startsWith(ym) && x.ty !== '수입').forEach((x) => (out[x.c || '기타'] = (out[x.c || '기타'] || 0) + x.a));
+    const B = (P('budgets') || '').split(',').map((x) => x.split(':')).filter((x) => x.length === 2 && +x[1]).map(([k, v]) => [k.trim(), +v]);
+    const total = B.reduce((a, [, v]) => a + v, 0), used = B.reduce((a, [k]) => a + (out[k] || 0), 0), dleft = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1;
+    head('shield', 'BUDGET', `${new Date().getMonth() + 1}월`);
+    if (!B.length) return `<div class="empty">${ico('shield', 4)}<br>설정 페이지에서 카테고리별 예산을 넣어 주세요</div>`;
+    return `<div class="sum"><div><small>예산</small><b>${won(total)}</b></div><div><small>사용</small><b class="exp">${won(used)}</b></div><div><small>하루 쓸 수 있는 돈</small><b class="inc">${won(Math.max(0, total - used) / dleft)}</b></div></div>
+      <div class="bgt">${B.map(([k, v]) => { const u = out[k] || 0, r = u / v; return `<div class="panel"><div class="lbl" style="margin:0 0 3px"><span>${esc(k)}</span><b class="${r > 1 ? 'exp' : ''}">${won(u)} / ${won(v)}</b></div><div class="bar" style="--c:${r > 1 ? 'var(--hp)' : r > 0.8 ? '#ffb45a' : '#7fe0a0'}"><i style="width:${Math.min(100, r * 100)}%"></i></div><small style="color:var(--dim);font-size:10px">${r > 1 ? won(u - v) + ' 초과' : won(v - u) + ' 남음'}</small></div>`; }).join('')}</div>`;
+  };
 
   function render(arg) { const v = V[MODE] || V.profile; $('bd').innerHTML = v(arg && arg.say, arg && arg.opts, arg); pixelate(); if (MODE === 'clock') tickClock(); }
 
@@ -512,7 +627,7 @@
       if (f === 'start') { startBattle(); render(); pop('야생의 몬스터 등장!', esc(MON.find((x) => x.id === F.mon).name)); }
       if (f === 'pause') { F.acc = elapsed(); F.run = false; saveF(); render(); }
       if (f === 'resume') { F.t0 = Date.now(); F.run = true; saveF(); render(); }
-      if (f === 'flee') { if (!(await confirmBox('<div style="margin-bottom:8px">전투를 포기할까요?<br><span style="color:var(--dim);font-size:11px">보상 없이 몬스터가 도망가요</span></div>', '포기'))) return; const mn = $('mn'); if (mn) mn.classList.add('run'); F = { phase: 'idle', mon: F.mon }; saveF(); setTimeout(render, 700); }
+      if (f === 'flee') { if (!(await confirmBox('<div style="margin-bottom:8px">전투를 포기할까요?<br><span style="color:var(--dim);font-size:11px">보상 없이 몬스터가 도망가요<br>5분 이상 공부했다면 시간은 기록돼요</span></div>', '포기'))) return; const done = elapsed() / 60; if (done >= 5) { logStudy(F.sub || subjList()[0], done, F.start || Date.now() - done * 6e4); G.st.fmin += Math.round(done); syncAll(); } const mn = $('mn'); if (mn) mn.classList.add('run'); F = { phase: 'idle', mon: F.mon }; saveF(); setTimeout(render, 700); }
       if (f === 'endbreak') { F = null; saveF(); render(); }
       return; }
     if ((b = t('[data-dex]'))) { dexSel = dexSel === b.dataset.dex ? null : b.dataset.dex; render(); return; }
@@ -521,22 +636,29 @@
     if ((b = t('[data-rbuy]'))) return buy(G.shop.find((x) => x.id === b.dataset.rbuy), true, e);
     if ((b = t('[data-equip]'))) { const x = ITEMS.find((y) => y.id === b.dataset.equip); if (G.st.equip[x.slot] === x.id) delete G.st.equip[x.slot]; else G.st.equip[x.slot] = x.id; render(); syncAll(); return; }
     if ((b = t('[data-use]'))) { const id = b.dataset.use, x = G.shop.find((y) => 'r:' + y.id === id); if (!(await confirmBox(`<div style="margin-bottom:8px">「${esc(x ? x.n : '보상')}」 쿠폰을 사용할까요?</div>`, '사용'))) return; G.st.owned[id] -= 1; if (G.st.owned[id] <= 0) delete G.st.owned[id]; sparks(e.clientX, e.clientY); pop('보상 사용!', '즐거운 시간 보내요'); render(); syncAll(); return; }
+    if ((b = t('[data-pl]'))) { const d = new Date(plDay + 'T00:00:00'); d.setDate(d.getDate() + +b.dataset.pl); plDay = dkey(d); render(); return; }
+    if ((b = t('[data-wk]'))) { wkOff = Math.min(0, wkOff + +b.dataset.wk); render(); return; }
+    if ((b = t('[data-cc]'))) { ccM.setMonth(ccM.getMonth() + +b.dataset.cc); render(); return; }
+    if ((b = t('[data-ccd]'))) { ccSel = b.dataset.ccd; render(); return; }
+    if ((b = t('[data-a="newz"]'))) return addDday();
     if ((b = t('[data-lg]'))) { lgM.setMonth(lgM.getMonth() + +b.dataset.lg); render(); return; }
     if ((b = t('[data-ty]'))) { lgTy = b.dataset.ty; document.querySelectorAll('#seg span').forEach((s) => s.classList.toggle('on', s === b)); return; }
     if ((b = t('[data-a="newl"]'))) return addLedger();
     if ((b = t('[data-ldel]'))) { const x = G.ledger.find((y) => y.id === b.dataset.ldel); if (!x || !(await confirmBox(`<div style="margin-bottom:8px">「${esc(x.t)}」 기록을 지울까요?</div>`, '삭제'))) return; G.ledger.splice(G.ledger.indexOf(x), 1); render(); if (G.demo) return saveDemo(); api('PATCH', '/v1/pages/' + x.id, { in_trash: true }).catch(() => pop('삭제 실패', '')); return; }
   });
-  document.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.id === 'nt') addQuest(); if (e.target.id === 'dt') addDiary(); if (e.target.id === 'lt' || e.target.id === 'la') addLedger(); });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.id === 'nt') addQuest(); if (e.target.id === 'dt') addDiary(); if (e.target.id === 'lt' || e.target.id === 'la') addLedger(); if (e.target.id === 'zt') addDday(); });
   async function addQuest() { const t = $('nt').value.trim(), k = $('nk').value; if (!t) return; const q = { id: 'n' + Date.now(), t, kind: k, done: false, rw: k === '메인' ? 30 : 10, due: '' }; G.quests.push(q); render(); $('nt') && $('nt').focus();
     if (G.demo) return saveDemo(); const props = { [G.qinfo.tt]: { title: [{ text: { content: t } }] } }; if (G.qinfo.kind) props[G.qinfo.kind] = { select: { name: k } };
     try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: G.qinfo.id }, properties: props }); q.id = pg.id; } catch (er) { G.quests.pop(); render(); pop('실패', esc(er.message)); } }
   async function addDiary() { const t = $('dt').value.trim(), m = $('dm').value; if (!t) return; const before = stats().lv, en = { id: 'n' + Date.now(), t, d: dkey(), mood: m }; G.diary.unshift(en); render(); pop('기록 완료!', '+5 코인 · +15 EXP'); lvCheck(before);
     if (G.demo) return saveDemo(); const props = { [G.dinfo.tt]: { title: [{ text: { content: t } }] } }; if (G.dinfo.dt) props[G.dinfo.dt] = { date: { start: dkey() } }; if (G.dinfo.mood) props[G.dinfo.mood] = { select: { name: m } };
     try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: G.dinfo.id }, properties: props }); en.id = pg.id; en.url = pg.url; render(); sync(); } catch (er) { G.diary.shift(); render(); pop('실패', esc(er.message)); } }
+  async function addDday() { const t = $('zt').value.trim(), d = $('zd').value; if (!t || !d) { (t ? $('zd') : $('zt')).focus(); return; } const z = { id: 'n' + Date.now(), t, d }; (G.ddays = G.ddays || []).push(z); render(); if (G.demo) return saveDemo(); const Z = G.zinfo; if (!Z || !Z.id) return; try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: Z.id }, properties: { [Z.tt]: { title: [{ text: { content: t } }] }, [Z.dt]: { date: { start: d } } } }); z.id = pg.id; } catch (er) { pop('실패', esc(er.message)); } }
+  document.addEventListener('input', (e) => { if (e.target.id === 'memo') localStorage.setItem('pd-acad-memo:' + plDay, e.target.value); });
   async function addLedger() { const t = $('lt').value.trim(), a = Math.abs(parseFloat($('la').value) || 0), c = $('lc').value; if (!t || !a) { ($('lt').value ? $('la') : $('lt')).focus(); return; }
-    const ym = `${lgM.getFullYear()}-${String(lgM.getMonth() + 1).padStart(2, '0')}`, d = dkey().startsWith(ym) ? dkey() : ym + '-01';
-    const x = { id: 'n' + Date.now(), t, a, ty: lgTy, c, d }; G.ledger.push(x); render(); $('lt') && $('lt').focus();
-    if (G.demo) return saveDemo(); const L = G.linfo, props = { [L.tt]: { title: [{ text: { content: t } }] } }; if (L.am) props[L.am] = { number: a }; if (L.ty) props[L.ty] = { select: { name: lgTy } }; if (L.ca) props[L.ca] = { select: { name: c } }; if (L.dt) props[L.dt] = { date: { start: d } };
+    const ym = `${lgM.getFullYear()}-${String(lgM.getMonth() + 1).padStart(2, '0')}`, d = ($('ld') && $('ld').value) || (dkey().startsWith(ym) ? dkey() : ym + '-01'), pm = $('lp') ? $('lp').value : '';
+    const x = { id: 'n' + Date.now(), t, a, ty: lgTy, c, d, pm }; G.ledger.push(x); render(); $('lt') && $('lt').focus();
+    if (G.demo) return saveDemo(); const L = G.linfo, props = { [L.tt]: { title: [{ text: { content: t } }] } }; if (L.am) props[L.am] = { number: a }; if (L.ty) props[L.ty] = { select: { name: lgTy } }; if (L.ca) props[L.ca] = { select: { name: c } }; if (L.dt) props[L.dt] = { date: { start: d } }; if (L.pm && pm) props[L.pm] = { select: { name: pm } };
     try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: L.id }, properties: props }); x.id = pg.id; x.url = pg.url; } catch (er) { G.ledger.pop(); render(); pop('실패', esc(er.message)); } }
 
   (async () => {

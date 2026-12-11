@@ -67,7 +67,10 @@
       <div class="opts">
         <div><label>글꼴</label><select class="inp" id="font"><option value="galmuri">갈무리</option><option value="neodgm">둥근모</option></select></div>
         <div><label>NPC 이름</label><input class="inp" id="npc" value="부엉 교수"></div>
-        <div><label>한 달 예산 (가계부)</label><input class="inp" id="budget" type="number" inputmode="numeric" placeholder="예: 500000"></div>
+        <div><label>하루 공부 목표 (시간)</label><input class="inp" id="goal" type="number" inputmode="decimal" value="4"></div>
+        <div><label>한 달 총 예산</label><input class="inp" id="budget" type="number" inputmode="numeric" placeholder="예: 500000"></div>
+        <div><label>카테고리 예산</label><input class="inp" id="budgets" placeholder="식비:300000, 교통:50000"></div>
+        <div><label>저축 목표 금액</label><input class="inp" id="save" type="number" inputmode="numeric" placeholder="예: 1000000"></div>
         <div><label>BGM 유튜브 링크 (쉼표로 여러 개)</label><input class="inp" id="yt" placeholder="youtube.com/watch?v=…"></div>
       </div>
       <label class="chk"><input type="checkbox" id="edit" checked>위젯에서 체크 · 추가 · 구매하기</label>
@@ -91,7 +94,7 @@
   const QP = new URLSearchParams(location.search), PROXY = (QP.get('proxy') || location.origin + '/api').replace(/\/+$/, ''), BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
   const THEMES = { star: ['별빛', '#f2c35b', '#2a2052', '#f3ecff', '#ffd76a'], crimson: ['진홍', '#f2c35b', '#4a1622', '#ffece6', '#ffcf6a'], emerald: ['에메랄드', '#cfd8dc', '#123a2e', '#eafff4', '#9ff0c8'], sapphire: ['사파이어', '#e0a96a', '#14294f', '#eaf2ff', '#ffd08a'], rose: ['로즈', '#f7b6cf', '#4a2440', '#fff0f6', '#ffd1e3'], parchment: ['양피지', '#9a6422', '#f6e6c2', '#4a2e1a', '#a8641c'] };
   let theme = 'star', colors = THEMES.star.slice(1);
-  const W = [['profile', '내 프로필', 'hat'], ['npc', '교수님 대화', 'owl'], ['attend', '출석 보상', 'star'], ['clock', '시계탑', 'clock'], ['calendar', '캘린더', 'cal'], ['quest', '과제', 'scroll'], ['focus', '집중 전투', 'sword'], ['dex', '몬스터 도감', 'book'], ['shop', '상점', 'coin'], ['status', '능력치', 'crown'], ['badge', '업적', 'crown'], ['tarot', '점괘', 'card'], ['diary', '마법 일지', 'pen'], ['ledger', '가계부', 'chest'], ['bag', '마법 가방', 'bag'], ['bgm', '음악', 'heart']];
+  const W = [['profile', '내 프로필', 'hat'], ['npc', '교수님 대화', 'owl'], ['attend', '출석 보상', 'star'], ['clock', '시계탑', 'clock'], ['calendar', '캘린더', 'cal'], ['quest', '과제', 'scroll'], ['planner', '스터디 플래너', 'cal'], ['focus', '집중 전투', 'sword'], ['studystat', '공부 통계', 'clock'], ['dday', 'D-day', 'star'], ['dex', '몬스터 도감', 'book'], ['shop', '상점', 'coin'], ['status', '능력치', 'crown'], ['badge', '업적', 'crown'], ['tarot', '점괘', 'card'], ['diary', '마법 일지', 'pen'], ['ledger', '가계부', 'chest'], ['cashcal', '가계부 캘린더', 'cal'], ['cashstat', '가계부 통계', 'chest'], ['budget', '예산', 'shield'], ['bag', '마법 가방', 'bag'], ['bgm', '음악', 'heart']];
   const ROLES = [
     { k: 'student', n: 'STUDENT', s: (p, t) => has(p, '출석일') * 3 + has(p, '기숙사') * 3 + has(p, '도감') * 2 + /student|학생|캐릭터/i.test(t) * 3 },
     { k: 'quest', n: 'HOMEWORK', s: (p, t) => typ(p, 'checkbox') + has(p, '종류') * 2 + has(p, '보상 EXP') * 3 + /homework|quest|과제|퀘스트/i.test(t) * 3 },
@@ -99,6 +102,8 @@
     { k: 'bag', n: 'BAG', s: (p, t) => has(p, '획득') * 3 + typ(p, 'files') + /bag|가방|inventory/i.test(t) * 3 },
     { k: 'shop', n: 'SHOP', s: (p, t) => has(p, '가격') * 4 + /shop|상점/i.test(t) * 3 },
     { k: 'ledger', n: 'CASH BOOK', s: (p, t) => has(p, '금액') * 4 + has(p, '구분') * 2 + /cash|가계부|ledger/i.test(t) * 3 },
+    { k: 'study', n: 'STUDY LOG', s: (p, t) => has(p, '과목') * 4 + has(p, '분') * 2 + /study|공부/i.test(t) * 3 },
+    { k: 'dday', n: 'D-DAY', s: (p, t) => (Object.keys(p).length <= 3) * typ(p, 'date') * 2 + /d-?day|디데이/i.test(t) * 4 },
   ];
   const has = (p, k) => (p[k] ? 1 : 0), typ = (p, ty) => (Object.values(p).some((x) => x.type === ty) ? 1 : 0);
   let DBS = [], pick = {}, tab = 'profile';
@@ -110,7 +115,7 @@
     try { DBS = []; let cur; for (let i = 0; i < 5; i++) { const r = await api('POST', '/v1/search', Object.assign({ filter: { property: 'object', value: 'data_source' }, page_size: 100 }, cur ? { start_cursor: cur } : {})); for (const d of r.results || []) { if (d.in_trash || d.archived) continue; const id = ((d.parent && d.parent.database_id) || d.id).replace(/-/g, ''); if (!DBS.some((x) => x.id === id)) DBS.push({ id, t: plain(d.title) || '제목 없는 DB', p: d.properties || {} }); } if (!r.has_more) break; cur = r.next_cursor; }
       if (!DBS.length) return msg('err', 'DB가 안 보여요. 페이지에 통합을 연결했는지 확인해 주세요.');
       const used = new Set(); pick = {}; ROLES.forEach((r) => { const best = DBS.filter((d) => !used.has(d.id)).map((d) => ({ d, s: r.s(d.p, d.t) })).sort((a, b) => b.s - a.s)[0]; if (best && best.s >= 3) { pick[r.k] = best.d.id; used.add(best.d.id); } });
-      const n = Object.keys(pick).length; msg(n === 6 ? 'ok' : '', n === 6 ? 'DB 6개를 자동으로 연결했어요.' : `DB ${n}/6개를 찾았어요. 나머지는 직접 골라 주세요.`);
+      const n = Object.keys(pick).length; msg(n === ROLES.length ? 'ok' : '', n === ROLES.length ? `DB ${ROLES.length}개를 자동으로 연결했어요.` : `DB ${n}/${ROLES.length}개를 찾았어요. 나머지는 직접 골라 주세요.`);
       $('map').innerHTML = ROLES.map((r) => `<b>${r.n}</b><select class="inp" data-r="${r.k}"><option value="">— 고르기 —</option>${DBS.map((d) => `<option value="${d.id}" ${pick[r.k] === d.id ? 'selected' : ''}>${esc(d.t)}</option>`).join('')}</select>`).join('');
       $('w2').style.display = ''; upd();
     } catch (e) { msg('err', e.status === 401 ? 'API 키가 맞지 않아요.' : esc(e.message)); }
@@ -119,7 +124,7 @@
   function drawThemes() { $('themes').innerHTML = Object.entries(THEMES).map(([k, t]) => `<div class="th ${k === theme ? 'on' : ''}" data-t="${k}"><div class="sw">${t.slice(1).map((c) => `<i style="background:${c}"></i>`).join('')}</div>${t[0]}</div>`).join('') + `<div class="th ${theme === 'custom' ? 'on' : ''}" data-t="custom"><div class="sw">${colors.map((c) => `<i style="background:${c}"></i>`).join('')}</div>직접 고르기</div>`; [0, 1, 2, 3].forEach((i) => ($('c' + i).value = colors[i])); ['--f1', '--wood', '--ink', '--acc'].forEach((v, i) => document.documentElement.style.setProperty(v, colors[i])); }
   $('themes').onclick = (e) => { const t = e.target.closest('[data-t]'); if (!t) return; theme = t.dataset.t; if (theme !== 'custom') colors = THEMES[theme].slice(1); drawThemes(); upd(); };
   [0, 1, 2, 3].forEach((i) => ($('c' + i).oninput = () => { colors[i] = $('c' + i).value; theme = 'custom'; drawThemes(); upd(); }));
-  ['font', 'npc', 'budget', 'yt', 'edit', 'token'].forEach((id) => ($(id).oninput = $(id).onchange = upd));
+  ['font', 'npc', 'budget', 'budgets', 'save', 'goal', 'yt', 'edit', 'token'].forEach((id) => ($(id).oninput = $(id).onchange = upd));
   const ytIds = (v) => (v || '').split(',').map((x) => { const m = x.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : /^[\w-]{11}$/.test(x.trim()) ? x.trim() : ''; }).filter(Boolean);
   const ready = () => pick.student && $('token').value.trim();
   function url(mode, demo) {
@@ -129,7 +134,7 @@
       q.set('skin', 'rpg'); if (theme === 'custom' || theme === 'parchment') q.set('acol', colors.map((c) => c.slice(1)).join(',')); else q.set('atheme', theme); q.set('fold', 'theme'); q.set('view', 'icon'); q.set('font', $('font').value); q.set('title', 'MAGIC BAG'); if (QP.get('proxy')) q.set('proxy', PROXY); if (live && d) q.set('t', tk); return BASE + 'dbfolder.html?' + q; }
     const q = new URLSearchParams(); if (live) { Object.entries(pick).forEach(([k, v]) => v && q.set(k, v)); if ($('edit').checked) q.set('edit', '1'); if (QP.get('proxy')) q.set('proxy', PROXY); } else q.set('demo', '1');
     q.set('mode', mode); Object.entries(colQ).forEach(([k, v]) => q.set(k, v)); if ($('font').value !== 'galmuri') q.set('font', $('font').value);
-    if ($('npc').value.trim() && $('npc').value.trim() !== '부엉 교수') q.set('npc', $('npc').value.trim()); if (+$('budget').value) q.set('budget', +$('budget').value);
+    if ($('npc').value.trim() && $('npc').value.trim() !== '부엉 교수') q.set('npc', $('npc').value.trim()); if (+$('budget').value) q.set('budget', +$('budget').value); if ($('budgets').value.trim()) q.set('budgets', $('budgets').value.replace(/\s/g, '')); if (+$('save').value) q.set('save', +$('save').value); if (+$('goal').value && +$('goal').value !== 4) q.set('goal', +$('goal').value);
     if (live) q.set('t', tk); return BASE + 'academy.html?' + q;
   }
   let tm;
