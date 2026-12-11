@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PLAYER.exe · Pink Diary</title>
-<!-- 노션 할 일 · 자료 DB를 RPG 캐릭터 · 퀘스트 · 업적으로 보여 주는 위젯
+<!-- img=사진주소 fx=plain|pixel|sticker (데모용; 실제로는 PLAYER DB의 프로필 사진·사진 효과)
+     노션 할 일 · 자료 DB를 RPG 캐릭터 · 퀘스트 · 업적으로 보여 주는 위젯
      params: t=API키  player=캐릭터 DB  quest=퀘스트(할 일) DB  qdone=완료 체크박스  qgroup=챕터(연결/선택)  loot=전리품(자료) DB  ldone=완료 체크박스
              tab=status|quest|badge  theme=bubblegum|...  col=메인,연한,배경,글자  font=galmuri|neodgm  demo=1  proxy=워커주소 -->
 <style>
@@ -43,6 +44,13 @@
   .ava { border: 2px solid var(--frame); border-radius: 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--a2) 70%, #fff), var(--white)); padding: 8px 6px 6px; text-align: center; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 35%, transparent); position: relative; overflow: hidden; }
   .ava .spr { display: grid; place-items: center; height: 86px; animation: bob 1.6s ease-in-out infinite; }
   @keyframes bob { 50% { transform: translateY(-4px); } }
+  .ava .photo { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; border: 2px solid var(--frame); background: var(--white); display: block; }
+  .ava canvas.photo { image-rendering: pixelated; }
+  .ava .stk { position: relative; padding: 5px 5px 16px; background: #fff; border: 2px solid var(--frame); border-radius: 4px; transform: rotate(-3deg); box-shadow: 2px 2px 0 color-mix(in srgb, var(--frame) 35%, transparent); }
+  .ava .stk .photo { width: 82px; height: 76px; border-radius: 2px; border-width: 1.5px; }
+  .ava .stk::before { content: ''; position: absolute; left: 50%; top: -7px; width: 34px; height: 12px; transform: translateX(-50%) rotate(4deg); background: color-mix(in srgb, var(--a) 45%, transparent); border: 1px dashed var(--frame); }
+  .ava .stk::after { content: '♥'; position: absolute; right: 5px; bottom: 1px; color: var(--a); font-size: 11px; }
+  .ava.hasphoto .spr { height: auto; min-height: 86px; animation: none; }
   .ava .nm { margin-top: 4px; padding: 2px 4px; border-radius: 5px; background: var(--a); color: #fff; text-shadow: 0 1px 0 var(--deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ava .cls { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
   .ava .shine { position: absolute; color: var(--a); opacity: .6; font-size: 11px; animation: tw 2s infinite; }
@@ -206,15 +214,15 @@
     if (gType === 'relation') { const ids = [...new Set(quests.map((q) => q.g).filter(Boolean))]; await Promise.all(ids.map((id) => api('GET', '/v1/pages/' + id).then((p) => (gNames[id] = titleOf(p.properties || {}) || '이름 없는 챕터')).catch(() => (gNames[id] = '???')))); }
     let loot = { total: 0, done: 0 };
     if (DBL) { try { const ld = await ds(DBL); const ldone = findProp(ld.props, 'checkbox', P('ldone')); const lr = await rows(ld.id); loot = { total: lr.length, done: lr.filter((x) => ldone && x.properties[ldone] && x.properties[ldone].checkbox).length }; } catch (e) {} }
-    let player = { name: '모험가', cls: '모험가', title: '', avatar: 'bunny', att: 0, streak: 0, last: '', id: null, props: {} };
-    if (DBP) { try { const pd = await ds(DBP); const pr = (await rows(pd.id))[0]; if (pr) { const pp = pr.properties; const sv = (k) => (pp[k] ? (pp[k].type === 'select' ? (pp[k].select || {}).name : pp[k].type === 'rich_text' ? plain(pp[k].rich_text) : pp[k].type === 'number' ? pp[k].number : pp[k].type === 'date' ? (pp[k].date || {}).start : '') : ''); player = { name: titleOf(pp) || '모험가', cls: sv('직업') || '모험가', title: sv('칭호') || '', avatar: ({ 토끼: 'bunny', 고양이: 'cat', 마녀: 'witch', 기사: 'knight' })[sv('아바타')] || 'bunny', att: +sv('출석 EXP') || 0, streak: +sv('연속 출석') || 0, last: sv('마지막 접속') || '', id: pr.id, props: pd.props }; } } catch (e) {} }
+    let player = { img: P('img'), fx: P('fx', 'plain'), name: '모험가', cls: '모험가', title: '', avatar: 'bunny', att: 0, streak: 0, last: '', id: null, props: {} };
+    if (DBP) { try { const pd = await ds(DBP); const pr = (await rows(pd.id))[0]; if (pr) { const pp = pr.properties; const sv = (k) => (pp[k] ? (pp[k].type === 'select' ? (pp[k].select || {}).name : pp[k].type === 'rich_text' ? plain(pp[k].rich_text) : pp[k].type === 'number' ? pp[k].number : pp[k].type === 'date' ? (pp[k].date || {}).start : '') : ''); const fp = pp['프로필 사진'] ? pp['프로필 사진'] : pp[Object.keys(pp).find((k) => pp[k].type === 'files')] || null; const f0 = fp && fp.files && fp.files[0]; const img = f0 ? (f0.file ? f0.file.url : f0.external ? f0.external.url : '') : ''; player = { img, fx: ({ 도트: 'pixel', 스티커: 'sticker' })[sv('사진 효과')] || 'plain', name: titleOf(pp) || '모험가', cls: sv('직업') || '모험가', title: sv('칭호') || '', avatar: ({ 토끼: 'bunny', 고양이: 'cat', 마녀: 'witch', 기사: 'knight' })[sv('아바타')] || 'bunny', att: +sv('출석 EXP') || 0, streak: +sv('연속 출석') || 0, last: sv('마지막 접속') || '', id: pr.id, props: pd.props }; } } catch (e) {} }
     return { quests, qdone, groupName, gType, gNames, qds: qd.id, qtitle: Object.keys(qd.props).find((k) => qd.props[k].type === 'title'), loot, player };
   }
   function demo() {
     const ch = { a: '메인 퀘스트', b: '사이드 퀘스트', c: '일일 퀘스트' };
     const qs = [['첫 번째 보스 정보 모으기', 'a', 1], ['지도 펼쳐 보기', 'a', 1], ['던전 입구 찾기', 'a', 0], ['마을 사람에게 말 걸기', 'b', 1], ['물약 3개 만들기', 'b', 0], ['아침 산책', 'c', 1], ['물 한 잔', 'c', 0], ['일기 쓰기', 'c', 0]];
     const saved = JSON.parse(localStorage.getItem('pd-rpg-demo') || 'null');
-    return { demo: 1, quests: saved || qs.map(([t, g, d], i) => ({ id: 'd' + i, title: t, g, done: !!d, due: '' })), gNames: ch, gType: 'select', loot: { total: 6, done: 2 }, player: { name: '핑크 모험가', cls: '견습 마법사', title: '퀘스트 수집가', avatar: P('avatar', 'witch'), att: 15, streak: 3, last: '', id: null } };
+    return { demo: 1, quests: saved || qs.map(([t, g, d], i) => ({ id: 'd' + i, title: t, g, done: !!d, due: '' })), gNames: ch, gType: 'select', loot: { total: 6, done: 2 }, player: { img: P('img'), fx: P('fx', 'plain'), name: '핑크 모험가', cls: '견습 마법사', title: '퀘스트 수집가', avatar: P('avatar', 'witch'), att: 15, streak: 3, last: '', id: null } };
   }
   const stats = () => { const qd = G.quests.filter((q) => q.done).length; const exp = qd * EXP_Q + G.loot.done * EXP_L + (G.player.att || 0); return { qd, qt: G.quests.length, exp, gold: qd * GOLD_Q + G.loot.done * GOLD_L, ...levelOf(exp) }; };
 
@@ -223,19 +231,36 @@
     const T = [['status', 'heart', '상태'], ['quest', 'scroll', '퀘스트'], ['badge', 'trophy', '업적']];
     $('tabs').innerHTML = T.map(([k, ic, nm]) => `<div class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${px(ic)}${nm}</div>`).join('');
     $('ttl').textContent = `✧ ${G.player.name}.exe ✧`;
+    window.__pxAva = px(G.player.avatar, 5);
     $('body').innerHTML = tab === 'quest' ? questHtml() : tab === 'badge' ? badgeHtml() : statusHtml();
+    pixelate();
   }
   function statusHtml() {
     const s = stats(), p = G.player, f = FORTUNES[(new Date().getDate() + new Date().getMonth() * 7) % FORTUNES.length];
     const today = todayKey(), checked = p.last === today;
     const doneToday = G.quests.filter((q) => q.done && q.et && q.et.slice(0, 10) === today).length;
-    return `<div class="st"><div class="ava"><span class="shine" style="left:8px;top:6px">✦</span><span class="shine" style="right:10px;top:30px;animation-delay:.7s">✧</span><div class="spr">${px(p.avatar, 5)}</div><div class="nm">${esc(p.name)}</div><div class="cls">${esc(p.cls)}</div></div>
+    return `<div class="st"><div class="ava ${p.img ? 'hasphoto' : ''}"><span class="shine" style="left:8px;top:6px">✦</span><span class="shine" style="right:10px;top:30px;animation-delay:.7s">✧</span><div class="spr">${avatarHtml(p)}</div><div class="nm">${esc(p.name)}</div><div class="cls">${esc(p.cls)}</div></div>
       <div><div class="lv"><b>Lv.${s.lv}</b><span class="rk">${esc(rankOf(s.lv))}</span></div><div class="title">${p.title ? '「' + esc(p.title) + '」' : '칭호 없음'}</div>
       <div class="row"><span>EXP</span><div class="bar"><i style="width:${Math.round((s.cur / s.next) * 100)}%"></i></div><span>${s.cur}/${s.next}</span></div>
       <div class="row"><span>HP</span><div class="bar hp"><i style="width:${Math.min(100, 40 + doneToday * 20)}%"></i></div><span>오늘 ${doneToday}클리어</span></div>
       <div class="row"><span>MP</span><div class="bar mp"><i style="width:${s.qt ? Math.round((s.qd / s.qt) * 100) : 0}%"></i></div><span>${s.qd}/${s.qt}</span></div>
       <div class="stats"><div class="stat">${px('sword')}클리어<b>${s.qd}</b></div><div class="stat">${px('book')}전리품<b>${G.loot.done}</b></div><div class="stat">${px('fire')}연속 출석<b>${p.streak}일</b></div><div class="stat">${px('coin')}골드<b>${s.gold}</b></div></div></div></div>
       <div class="fortune">${px('star', 2)}<div class="t">${esc(f)}<br><small>오늘의 운세 · 총 EXP ${s.exp}</small></div><button class="btn ${checked ? 'ghost' : ''}" data-a="att" ${checked ? 'disabled' : ''}>${checked ? '출석 완료' : '출석 +5'}</button></div>`;
+  }
+  function avatarHtml(p) {
+    if (!p.img) return px(p.avatar, 5);
+    const u = esc(p.img);
+    if (p.fx === 'pixel') return `<canvas class="photo" width="30" height="30" data-src="${u}"></canvas>`;
+    const im = `<img class="photo" src="${u}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__pxAva||''))">`;
+    return p.fx === 'sticker' ? `<div class="stk">${im}</div>` : im;
+  }
+  function pixelate() {
+    document.querySelectorAll('canvas.photo[data-src]').forEach((c) => {
+      const im = new Image(); im.referrerPolicy = 'no-referrer';
+      im.onload = () => { const x = c.getContext('2d'), s = Math.min(im.width, im.height); x.imageSmoothingEnabled = true; x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 30, 30); };
+      im.onerror = () => { c.outerHTML = window.__pxAva || ''; };
+      im.src = c.dataset.src;
+    });
   }
   function chapters() {
     const map = {};

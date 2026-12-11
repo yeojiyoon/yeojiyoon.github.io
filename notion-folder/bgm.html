@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BGM.exe · Pink Diary</title>
+<!-- 노션 페이지용 BGM 플레이어. 직접 만든 칩튠 4곡이 기본으로 들어 있음(저작권 걱정 없음)
+     params: src=mp3주소[,주소…]  names=곡이름[,…]  only=1(내 곡만)  track=0  vol=0.6  theme=…  col=메인,연한,배경,글자  font=galmuri|neodgm  title=창제목
+     노션은 자동재생을 막아서 ▶를 한 번 눌러야 소리가 나요. -->
+<style>
+  :root { --a: #ff7eb9; --a2: #ffd1e8; --bg: #fff4fa; --ink: #5a2a46; --font: 'Galmuri11', system-ui, sans-serif; }
+  :root { --deep: color-mix(in srgb, var(--a) 72%, #3a0f2a); --frame: color-mix(in srgb, var(--a) 80%, var(--ink)); --soft: color-mix(in srgb, var(--a2) 60%, var(--bg)); --muted: color-mix(in srgb, var(--ink) 55%, var(--bg)); --face: color-mix(in srgb, var(--a2) 35%, var(--bg)); --white: #fff; }
+  html.dark { --white: color-mix(in srgb, var(--bg) 78%, #000); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: transparent; }
+  body { padding: 6px 9px 10px 6px; font-family: var(--font); color: var(--ink); font-size: 12px; -webkit-font-smoothing: none; }
+  button, input { font: inherit; color: inherit; }
+  .win { height: 100%; display: flex; flex-direction: column; background: var(--face); border: 2px solid var(--frame); border-radius: 12px 12px 8px 8px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--frame) 45%, transparent); overflow: hidden; }
+  .tb { flex: none; height: 27px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 9px; color: #fff; position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--a) 55%, #fff) 0%, var(--a) 52%, var(--deep) 100%); border-bottom: 2px solid var(--frame); }
+  .tb::before { content: ''; position: absolute; left: 4px; right: 4px; top: 2px; height: 10px; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.08)); pointer-events: none; }
+  .tb .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 var(--deep); position: relative; }
+  .tb .wb { position: relative; width: 18px; height: 16px; border-radius: 5px; border: 1.5px solid #fff; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12)); display: grid; place-items: center; font-size: 9px; color: #fff; padding: 0; }
+  .tb .wb.x { background: linear-gradient(180deg, #ffb3d1, #ff6f9f); }
+  .main { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 10px; background: var(--white); background-image: radial-gradient(color-mix(in srgb, var(--a2) 70%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; overflow: hidden; }
+  .deck { flex: none; width: 168px; display: flex; flex-direction: column; gap: 7px; }
+  .cas { position: relative; height: 112px; border: 2px solid var(--frame); border-radius: 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--a) 40%, #fff), var(--a)); box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 40%, transparent); padding: 8px; }
+  .cas .lbl { height: 44px; border: 1.5px solid var(--frame); border-radius: 5px; background: #fff repeating-linear-gradient(180deg, transparent 0 19px, var(--a2) 19px 20px); padding: 1px 6px; line-height: 20px; color: #3a1a30; overflow: hidden; }
+  .cas .lbl b { display: block; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--a) 55%, #3a0f2a); }
+  .cas .lbl small { color: #8a6a80; font-size: 10px; }
+  .cas .reels { position: absolute; left: 22px; right: 22px; bottom: 7px; height: 28px; border: 1.5px solid var(--frame); border-radius: 14px; background: #2a1626; display: flex; justify-content: space-between; align-items: center; padding: 0 7px; }
+  .reel { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid var(--frame); position: relative; }
+  .reel::before, .reel::after { content: ''; position: absolute; left: 50%; top: 2px; bottom: 2px; width: 3px; margin-left: -1.5px; background: var(--frame); }
+  .reel::after { transform: rotate(90deg); }
+  .on .reel { animation: spin 1.4s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .cas .tape { position: absolute; left: 50%; bottom: 16px; width: 30px; height: 8px; margin-left: -15px; background: #6b4a3a; border-radius: 3px; }
+  .vis { height: 30px; display: flex; align-items: flex-end; gap: 2px; padding: 3px 4px; border: 1.5px solid var(--frame); border-radius: 6px; background: #2a1626; }
+  .vis i { flex: 1; background: linear-gradient(0deg, var(--a), #fff3b8); height: 2px; transition: height .08s; image-rendering: pixelated; }
+  .ctl { display: flex; gap: 5px; justify-content: center; }
+  .btn { height: 28px; min-width: 34px; padding: 0 8px; border-radius: 8px; border: 1.5px solid var(--frame); background: linear-gradient(180deg, var(--white), var(--a2)); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--a) 35%, transparent), 1.5px 1.5px 0 color-mix(in srgb, var(--frame) 40%, transparent); cursor: pointer; display: grid; place-items: center; }
+  .btn.play { min-width: 46px; background: linear-gradient(180deg, color-mix(in srgb, var(--a) 50%, #fff), var(--a)); box-shadow: inset 0 -2px 0 var(--deep), 1.5px 1.5px 0 color-mix(in srgb, var(--frame) 40%, transparent); }
+  .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+  .vol { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); }
+  .vol input { flex: 1; accent-color: var(--a); min-width: 0; }
+  .list { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 2px solid var(--frame); border-radius: 9px; background: var(--white); overflow: hidden; }
+  .list h4 { margin: 0; padding: 5px 9px; font-weight: normal; background: linear-gradient(180deg, var(--soft), var(--a2)); border-bottom: 1.5px solid color-mix(in srgb, var(--frame) 45%, transparent); display: flex; gap: 6px; align-items: center; }
+  .list h4 span { margin-left: auto; font-size: 10.5px; color: var(--muted); cursor: pointer; }
+  .tracks { flex: 1; overflow: auto; }
+  .tr { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border-bottom: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); cursor: pointer; }
+  .tr:hover { background: var(--soft); }
+  .tr.cur { background: var(--a2); color: var(--deep); }
+  .tr .n { width: 16px; color: var(--muted); font-size: 10.5px; }
+  .tr .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr .tg { font-size: 10px; padding: 0 5px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--frame) 50%, transparent); color: var(--muted); }
+  .tr.cur .eq { display: inline-flex; gap: 1px; align-items: flex-end; height: 10px; }
+  .eq { display: none; } .eq b { width: 2px; background: var(--a); animation: eq .7s infinite alternate; } .eq b:nth-child(2) { animation-delay: .2s; } .eq b:nth-child(3) { animation-delay: .4s; }
+  .paused .eq b { animation-play-state: paused; }
+  @keyframes eq { from { height: 2px; } to { height: 10px; } }
+  .hint { padding: 5px 9px; font-size: 10px; color: var(--muted); border-top: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); }
+  .px { flex: none; }
+  @media (max-width: 380px) { .main { flex-direction: column; overflow: auto; } .deck { width: auto; } .list { min-height: 140px; } }
+</style>
+</head>
+<body>
+<div class="win" id="win">
+  <div class="tb"><span id="ico"></span><span class="ttl" id="ttl">♪ BGM.exe</span><button class="wb">‒</button><button class="wb">□</button><button class="wb x">♥</button></div>
+  <div class="main paused" id="main">
+    <div class="deck">
+      <div class="cas" id="cas"><div class="lbl"><b id="now">—</b><small id="sub">SIDE A · press ▶</small></div><div class="reels"><span class="reel"></span><span class="reel"></span></div><div class="tape"></div></div>
+      <div class="vis" id="vis"></div>
+      <div class="ctl"><button class="btn" id="prev" title="이전 곡">◀◀</button><button class="btn play" id="play" title="재생">▶</button><button class="btn" id="next" title="다음 곡">▶▶</button><button class="btn" id="loop" title="반복">↻</button></div>
+      <div class="vol"><span>VOL</span><input type="range" id="vol" min="0" max="1" step="0.05"><span id="vv"></span></div>
+    </div>
+    <div class="list"><h4><span id="lico"></span>PLAYLIST<span id="mode">반복: 전체</span></h4><div class="tracks" id="tracks"></div><div class="hint">♪ 기본 곡은 Pink Diary 오리지널 칩튠이에요</div></div>
+  </div>
+</div>
+<script>
+(() => {
+  const QS = new URLSearchParams(location.search), P = (k, d = '') => (QS.has(k) ? QS.get(k) : d);
+  const $ = (id) => document.getElementById(id), esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const THEMES = { bubblegum: ['#ff7eb9', '#ffd1e8', '#fff4fa', '#5a2a46'], cherry: ['#ff5c8a', '#ffc2d4', '#fff0f4', '#5c1f33'], lavender: ['#b48cff', '#e6d9ff', '#f8f4ff', '#3f2d63'], sky: ['#5fb8f5', '#cfeaff', '#f3faff', '#1f3e5c'], mint: ['#4fcca8', '#c9f3e7', '#f2fffa', '#1d4a3e'], peach: ['#ff9a70', '#ffe0cf', '#fff7f1', '#5a3324'], lemon: ['#eab930', '#fff0b8', '#fffbea', '#5a4612'], chrome: ['#8c8c9a', '#e4e4ea', '#f7f7f9', '#2a2a33'], midnight: ['#ff7eb9', '#4a2c52', '#231a2a', '#f6e7f0'] };
+  let pal = THEMES[P('theme', 'bubblegum')] || THEMES.bubblegum;
+  const col = P('col').split(',').map((h) => '#' + h.trim().replace('#', '')).filter((h) => /^#[0-9a-f]{3,8}$/i.test(h));
+  if (col.length >= 3) pal = [col[0], col[1], col[2], col[3] || pal[3]];
+  ['--a', '--a2', '--bg', '--ink'].forEach((v, i) => document.documentElement.style.setProperty(v, pal[i]));
+  const nn = parseInt(pal[2].slice(1, 7), 16); if ((0.299 * (nn >> 16) + 0.587 * ((nn >> 8) & 255) + 0.114 * (nn & 255)) / 255 < 0.4) document.documentElement.classList.add('dark');
+  const FONTS = { galmuri: ["'Galmuri11'", 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css'], neodgm: ["'Neo둥근모'", 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css'] };
+  const F = FONTS[P('font', 'galmuri')] || FONTS.galmuri; const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = F[1]; document.head.appendChild(lk);
+  document.documentElement.style.setProperty('--font', `${F[0]}, 'Galmuri11', system-ui, sans-serif`);
+  if (P('title')) $('ttl').textContent = P('title');
+  const NOTE = ['.kk.....', '.kak....', '.kaak...', '.ka.k...', '.ka.....', 'kka.....', 'kkk.....', '.k......'];
+  const px = (m, s = 1) => { let r = ''; m.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c === 'k' ? 'var(--frame)' : 'var(--a)'}"/>`; })); return `<svg class="px" viewBox="0 0 8 8" width="${8 * s}" height="${8 * s}" shape-rendering="crispEdges">${r}</svg>`; };
+  $('ico').innerHTML = px(NOTE.map((r) => r.replace(/k/g, 'w'))).replace(/var\(--frame\)/g, '#fff'); $('lico').innerHTML = px(NOTE);
+  $('vis').innerHTML = '<i></i>'.repeat(16);
+
+  // ---------- original chiptune songs (8th-note steps; '-' hold, '.' rest) ----------
+  const SONGS = [
+    { name: 'Pink Title Screen', tag: 'TITLE', bpm: 128, lead: 'square', bars: [
+      ['C3', 'E5 G5 C6 G5 E5 G5 C6 D6'], ['A2', 'C6 B5 A5 E5 A5 B5 C6 E6'], ['F2', 'D6 C6 A5 F5 A5 C6 F6 E6'], ['G2', 'D6 B5 G5 B5 D6 - - .'],
+      ['C3', 'E6 D6 C6 G5 E5 G5 C6 E6'], ['A2', 'A6 G6 E6 C6 A5 C6 E6 G6'], ['F2', 'F6 E6 D6 C6 A5 C6 D6 -'], ['G2', 'B5 C6 D6 G6 - - . .'] ] },
+    { name: 'Cozy Village', tag: 'TOWN', bpm: 100, lead: 'triangle', bars: [
+      ['F2', 'A5 - C6 A5 G5 F5 - .'], ['D2', 'F5 G5 A5 - D6 - C6 .'], ['A#2', 'A#5 A5 G5 - F5 G5 A5 -'], ['C3', 'G5 - - E5 - C5 - .'],
+      ['F2', 'C6 - A5 C6 F6 - E6 D6'], ['D2', 'C6 - A5 F5 D5 F5 A5 -'], ['A#2', 'D6 C6 A#5 A5 G5 A#5 D6 C6'], ['C3', 'A5 G5 - E5 F5 - - .'] ] },
+    { name: 'Quest Start!', tag: 'BATTLE', bpm: 150, lead: 'square', drive: 1, bars: [
+      ['A2', 'A5 . A5 C6 E6 . D6 C6'], ['F2', 'C6 . A5 . F5 A5 C6 .'], ['C3', 'G5 . G5 C6 E6 . G6 E6'], ['G2', 'D6 - B5 - G5 - B5 D6'],
+      ['A2', 'E6 . E6 D6 C6 . A5 .'], ['F2', 'F6 . E6 . D6 C6 A5 .'], ['C3', 'G5 C6 E6 G6 E6 C6 G5 C6'], ['E2', 'B5 - G#5 - E5 - . .'] ] },
+    { name: 'Save Point ✧', tag: 'REST', bpm: 76, lead: 'sine', bars: [
+      ['C3', 'G5 - E5 - C6 - B5 -'], ['E2', 'G5 - - - E5 - . .'], ['F2', 'A5 - C6 - F6 - E6 -'], ['G2', 'D6 - - - B5 - . .'],
+      ['C3', 'E6 - D6 - C6 - G5 -'], ['A2', 'A5 - C6 - E6 - - .'], ['F2', 'F5 - A5 - C6 - D6 -'], ['G2', 'C6 - - - - - . .'] ] },
+  ];
+  const CHORD = { C: [0, 4, 7], F: [0, 4, 7], G: [0, 4, 7], 'A#': [0, 4, 7], A: [0, 3, 7], D: [0, 3, 7], E: [0, 4, 7] };
+  const NI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+  const midi = (n) => { const m = n.match(/^([A-G]#?)(\d)$/); return m ? 12 * (+m[2] + 1) + NI[m[1]] : null; };
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  // ---------- playlist ----------
+  const custom = P('src').split(',').map((s) => s.trim()).filter((s) => /^https?:\/\//.test(s));
+  const cnames = P('names').split(',');
+  const LIST = [...custom.map((u, i) => ({ url: u, name: (cnames[i] || '').trim() || decodeURIComponent(u.split('/').pop().split('?')[0]).replace(/\.[a-z0-9]+$/i, '') || 'My Track ' + (i + 1), tag: 'MY' })), ...(P('only') === '1' && custom.length ? [] : SONGS)];
+  let cur = Math.min(+P('track', 0) || 0, LIST.length - 1), playing = false, loopMode = 'all';
+  let vol = Math.max(0, Math.min(1, parseFloat(P('vol', '0.6')))); try { const v = localStorage.getItem('pd-bgm-vol'); if (v !== null) vol = +v; } catch (e) {}
+  $('vol').value = vol; $('vv').textContent = Math.round(vol * 100);
+
+  let ctx, master, analyser, timer, stepAt, step, audio, mediaNode;
+  function ensureCtx() {
+    if (ctx) return; ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = vol; analyser = ctx.createAnalyser(); analyser.fftSize = 64; master.connect(analyser); analyser.connect(ctx.destination);
+  }
+  function blip(t, f, dur, type, g) {
+    const o = ctx.createOscillator(), v = ctx.createGain(); o.type = type; o.frequency.value = f;
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + 0.008); v.gain.setValueAtTime(g * 0.7, t + dur * 0.6); v.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(v); v.connect(master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  let noiseBuf; function hat(t, g) { if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ctx.createBufferSource(), v = ctx.createGain(), hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6000; s.buffer = noiseBuf; v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.045); s.connect(hp); hp.connect(v); v.connect(master); s.start(t); }
+  function schedule() {
+    const song = LIST[cur], e8 = 60 / song.bpm / 2, total = song.bars.length * 8;
+    while (stepAt < ctx.currentTime + 0.15) {
+      const bi = Math.floor(step / 8) % song.bars.length, si = step % 8, [root, mel] = song.bars[bi], toks = mel.split(/\s+/);
+      const tk = toks[si];
+      if (tk && tk !== '-' && tk !== '.') { let len = 1; while (toks[si + len] === '-') len++; const m = midi(tk); if (m) blip(stepAt, hz(m), e8 * len * 0.92, song.lead, song.lead === 'square' ? 0.07 : 0.16); }
+      const rm = midi(root), q = CHORD[root.replace(/\d/, '')] || [0, 4, 7];
+      if (song.drive || si % 2 === 0) blip(stepAt, hz(rm + (song.drive && si % 2 ? 12 : 0)), e8 * (song.drive ? 0.8 : 1.8), 'triangle', 0.2);
+      [0, 1].forEach((h) => blip(stepAt + h * e8 / 2, hz(rm + 24 + q[(si * 2 + h) % 3]), e8 / 2 * 0.8, 'square', song.lead === 'sine' ? 0.018 : 0.025));
+      if (song.lead !== 'sine') hat(stepAt, si % 2 ? 0.05 : 0.09);
+      stepAt += e8; step++;
+      if (step >= total * 2) { step = 0; if (loopMode === 'all') { stopSynth(); go(cur + 1); return; } }
+    }
+  }
+  function stopSynth() { clearInterval(timer); timer = null; }
+  function stopAll() { stopSynth(); if (audio) { audio.pause(); } }
+  function start() {
+    ensureCtx(); ctx.resume(); const t = LIST[cur];
+    if (t.url) {
+      if (!audio) { audio = new Audio(); audio.crossOrigin = 'anonymous'; audio.addEventListener('ended', () => (loopMode === 'one' ? (audio.currentTime = 0, audio.play()) : go(cur + 1))); try { mediaNode = ctx.createMediaElementSource(audio); mediaNode.connect(master); } catch (e) {} }
+      if (audio.dataset.u !== t.url) { audio.src = t.url; audio.dataset.u = t.url; }
+      audio.volume = mediaNode ? 1 : vol;
+      audio.play().catch(() => { audio.crossOrigin = null; });
+    } else { step = 0; stepAt = ctx.currentTime + 0.05; timer = setInterval(schedule, 25); schedule(); }
+    playing = true; ui();
+  }
+  function go(i) { const was = playing; stopAll(); cur = (i + LIST.length) % LIST.length; playing = false; if (was) start(); else ui(); }
+  function ui() {
+    const t = LIST[cur]; $('now').textContent = t.name; $('sub').textContent = `${t.tag} · ${playing ? 'NOW PLAYING' : 'press ▶'}`;
+    $('main').classList.toggle('on', playing); $('main').classList.toggle('paused', !playing); $('play').textContent = playing ? '❚❚' : '▶';
+    $('mode').textContent = '반복: ' + (loopMode === 'all' ? '전체' : '한 곡');
+    $('tracks').innerHTML = LIST.map((s, i) => `<div class="tr ${i === cur ? 'cur' : ''}" data-i="${i}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="eq"><b></b><b></b><b></b></span><span class="tg">${esc(s.tag)}</span></div>`).join('');
+  }
+  $('play').onclick = () => { if (playing) { stopAll(); playing = false; ui(); } else start(); };
+  $('next').onclick = () => go(cur + 1); $('prev').onclick = () => go(cur - 1);
+  const toggleLoop = () => { loopMode = loopMode === 'all' ? 'one' : 'all'; ui(); };
+  $('loop').onclick = toggleLoop; $('mode').onclick = toggleLoop;
+  $('tracks').onclick = (e) => { const r = e.target.closest('[data-i]'); if (!r) return; const i = +r.dataset.i; if (i === cur && playing) return; stopAll(); cur = i; playing = false; start(); };
+  $('vol').oninput = (e) => { vol = +e.target.value; $('vv').textContent = Math.round(vol * 100); if (master) master.gain.value = vol; if (audio && !mediaNode) audio.volume = vol; try { localStorage.setItem('pd-bgm-vol', vol); } catch (er) {} };
+  const bars = [...$('vis').children], buf = new Uint8Array(32);
+  (function draw() { if (analyser && playing) { analyser.getByteFrequencyData(buf); bars.forEach((b, i) => (b.style.height = Math.max(2, Math.round((buf[i + 1] / 255) * 24 / 3) * 3) + 'px')); } else bars.forEach((b) => (b.style.height = '2px')); requestAnimationFrame(draw); })();
+  ui();
+})();
+</script>
+</body>
+</html>
