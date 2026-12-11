@@ -370,9 +370,17 @@
   function openPage(it, how = OPEN) {
     if (!it.url) { dialog('미리보기', '내 DB를 연결하면 누른 파일의 노션 페이지가 열려요 ✧', '📄'); return; }
     if (how === 'web') { window.open(it.url, '_blank', 'noopener'); return; }
-    // 노션 앱 링크: 앱이 있으면 앱 안에서 열려요
-    const a = document.createElement('a'); a.href = it.url.replace(/^https?:\/\//, 'notion://'); a.target = '_top'; a.rel = 'noopener';
-    document.body.appendChild(a); a.click(); a.remove();
+    // 노션 앱 링크(notion://)를 새 창으로 열면, 노션 앱이 받아서 앱 안에서 열어요.
+    // 노션 임베드는 바깥 화면 이동이 막혀 있어서 새 창 방식만 통과해요.
+    const appUrl = it.url.replace(/^https?:\/\//, 'notion://');
+    let w = null;
+    try { w = window.open(appUrl, '_blank'); } catch (e) {}
+    if (!w) { const a = document.createElement('a'); a.href = appUrl; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  }
+  function copyLink(it) {
+    if (!it.url) return;
+    const done = () => dialog('링크 복사', '페이지 링크를 복사했어요 ✧', '🔗');
+    (navigator.clipboard ? navigator.clipboard.writeText(it.url) : Promise.reject()).then(done).catch(() => { const t = document.createElement('textarea'); t.value = it.url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); });
   }
   const canEdit = () => EDIT || S.demo;
   const needEdit = () => dialog('수정할 수 없어요', '설치 마법사에서 <b>위젯에서 수정하기</b>를 켜고 링크를 다시 만들어 주세요.<br><span style="font-size:11px">(통합에 콘텐츠 업데이트 · 삽입 권한도 필요해요)</span>', '🔒');
@@ -436,7 +444,7 @@
     if (fileEl) {
       const it = S.items.find((i) => i.id === fileEl.dataset.id); if (!it) return;
       sel = it.id; render();
-      menu(x, y, [{ i: '📂', t: '<b>노션 앱에서 열기</b>', f: () => openPage(it, 'app') }, { i: '🌐', t: '브라우저에서 열기', f: () => openPage(it, 'web') }, '-',
+      menu(x, y, [{ i: '📂', t: '<b>노션 앱에서 열기</b>', f: () => openPage(it, 'app') }, { i: '🌐', t: '브라우저에서 열기', f: () => openPage(it, 'web') }, { i: '🔗', t: '링크 복사', off: !it.url, f: () => copyLink(it) }, '-',
         { i: '✏️', t: '이름 바꾸기', k: 'F2', off: ro, f: () => renameItem(it) }, { i: '🗑️', t: '삭제', k: 'Del', off: ro, f: () => deleteItem(it) }, '-',
         { i: '📄', t: '새 파일', off: ro, f: () => newItem(path) }, { i: 'ℹ️', t: '속성', f: () => propsOf(it) }]);
     } else if (folEl && folEl.dataset.go !== 'root' && folEl.dataset.go !== ALL) {
