@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>진행률 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params:
+  show=day,week,month,year,sem,goals   (보여줄 막대, 순서대로)
+  sem=2027-03-02~2027-06-19            (학기 기간)  semname=2학기
+  goals=논문 읽기 3/30|개념 노트 5/40   (나의 목표: 이름 현재/목표) -->
+<style>
+  .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; padding-top: 8px; }
+  .sec-t { font-size: .74rem; color: var(--accent-deep); letter-spacing: .05em; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+  .sec-t::after { content: ''; flex: 1; border-top: 1.5px dashed var(--line); }
+  .item .top { display: flex; align-items: baseline; gap: 6px; font-size: .84rem; margin-bottom: 4px; }
+  .item .top .n { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .top .p { color: var(--accent-deep); font-size: .8rem; }
+  .item .top .s { color: var(--muted); font-size: .74rem; }
+  .track { position: relative; height: 12px; border-radius: 99px; background: var(--accent-faint); border: 1.5px solid var(--line); }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; min-width: 10px;
+    background: repeating-linear-gradient(-45deg, var(--accent) 0 8px, color-mix(in srgb, var(--accent) 82%, white) 8px 16px);
+    background-size: 22.6px 22.6px; animation: slide 2.2s linear infinite; transition: width .5s cubic-bezier(.3, .9, .3, 1); }
+  html[data-mode="dark"] .fill { background: repeating-linear-gradient(-45deg, var(--accent) 0 8px, color-mix(in srgb, var(--accent) 80%, black) 8px 16px); background-size: 22.6px 22.6px; }
+  .fill .h { position: absolute; right: -7px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); }
+  .fill .h svg { width: 100%; height: 100%; fill: var(--accent-deep); filter: drop-shadow(0 1px 1px rgba(0,0,0,.12)); }
+  @keyframes slide { to { background-position: 22.6px 0; } }
+  .goal .top { align-items: center; }
+  .goal .ctl { display: inline-flex; gap: 4px; }
+  .goal .icon-btn { width: 20px; height: 20px; }
+  .goal .icon-btn svg { width: 11px; height: 11px; }
+  .goal.done .p::after { content: ' ✨'; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="list scroll" id="list"></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('progress'));
+  const show = PD.param('show', 'day,month,sem,goals').split(',').map((s) => s.trim());
+  const DEF_GOALS = PD.list('goals', ['이번 달 논문 읽기 4/10', '개념 노트 6/20', '코드 재현 1/3']);
+  const parseGoals = (lines) => lines.map((l) => {
+    const m = /^(.*?)\s+(\d+)\s*\/\s*(\d+)$/.exec(l);
+    return m ? { name: m[1], cur: +m[2], max: Math.max(1, +m[3]) } : { name: l, cur: 0, max: 10 };
+  });
+  const goals = () => PD.store.get('goals', null) || parseGoals(DEF_GOALS);
+
+  function semester(now) {
+    const p = PD.param('sem', '');
+    const m = /^(.+?)~(.+)$/.exec(p);
+    if (m && PD.parseYmd(m[1]) && PD.parseYmd(m[2])) return { s: PD.parseYmd(m[1]), e: PD.parseYmd(m[2]), name: PD.param('semname', '이번 학기') };
+    // 기본값: 한국 대학 학기 (3/2~6/21, 9/1~12/20) 중 진행 중이거나 다음 학기
+    const y = now.getFullYear();
+    const cands = [[new Date(y, 2, 2), new Date(y, 5, 21), '1학기'], [new Date(y, 8, 1), new Date(y, 11, 20), '2학기'], [new Date(y + 1, 2, 2), new Date(y + 1, 5, 21), '1학기']];
+    const c = cands.find(([, e]) => now <= new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1)) || cands[2];
+    return { s: c[0], e: c[1], name: PD.param('semname', c[2]) };
+  }
+  function auto(kind, now) {
+    let s, e, name, sub = '';
+    const y = now.getFullYear(), mo = now.getMonth();
+    if (kind === 'day') { s = PD.sod(now); e = new Date(y, mo, now.getDate() + 1); name = '오늘 하루'; }
+    if (kind === 'week') { s = PD.sod(now); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); e = new Date(s); e.setDate(e.getDate() + 7); name = '이번 주'; }
+    if (kind === 'month') { s = new Date(y, mo, 1); e = new Date(y, mo + 1, 1); name = `${mo + 1}월`; sub = `${new Date(y, mo + 1, 0).getDate() - now.getDate()}일 남음`; }
+    if (kind === 'year') { s = new Date(y, 0, 1); e = new Date(y + 1, 0, 1); name = `${y}년`; sub = `${PD.dayDiff(now, e) - 1}일 남음`; }
+    if (kind === 'sem') {
+      const sm = semester(now); s = sm.s; e = new Date(sm.e.getFullYear(), sm.e.getMonth(), sm.e.getDate() + 1); name = sm.name;
+      if (now < s) sub = `개강 D-${PD.dayDiff(now, s)}`;
+      else if (now < e) { const w = Math.floor(PD.dayDiff(s, now) / 7) + 1; sub = `${w}주차 · 종강 D-${PD.dayDiff(now, sm.e)}`; }
+      else sub = '종강 🎉';
+    }
+    if (!s) return null;
+    const pct = Math.max(0, Math.min(100, (now - s) / (e - s) * 100));
+    return { name, pct, sub };
+  }
+  const bar = (pct) => `<div class="track"><div class="fill" style="width:${pct}%"><span class="h">${PD.icon.heart}</span></div></div>`;
+  function render() {
+    const now = new Date();
+    let html = '', autoDone = false;
+    show.forEach((k) => {
+      if (k === 'goals') {
+        const gs = goals();
+        if (!gs.length) return;
+        if (autoDone || show.length > 1) html += `<div class="sec-t">나의 목표</div>`;
+        gs.forEach((g, i) => {
+          const pct = Math.min(100, g.cur / g.max * 100);
+          html += `<div class="item goal ${g.cur >= g.max ? 'done' : ''}"><div class="top"><span class="n">${PD.esc(g.name)}</span>
+            <span class="p num">${g.cur}/${g.max}</span>
+            <span class="ctl"><button class="icon-btn" data-i="${i}" data-d="-1" aria-label="빼기">${PD.icon.minus}</button><button class="icon-btn" data-i="${i}" data-d="1" aria-label="더하기">${PD.icon.plus}</button></span></div>${bar(pct)}</div>`;
+        });
+      } else {
+        const a = auto(k, now);
+        if (!a) return;
+        autoDone = true;
+        html += `<div class="item"><div class="top"><span class="n">${a.name}</span><span class="s num">${a.sub}</span><span class="p num">${a.pct.toFixed(k === 'day' ? 0 : 1)}%</span></div>${bar(a.pct)}</div>`;
+      }
+    });
+    document.getElementById('list').innerHTML = html;
+  }
+  document.getElementById('list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-i]');
+    if (!b) return;
+    const gs = goals(), g = gs[+b.dataset.i];
+    const before = g.cur;
+    g.cur = Math.max(0, g.cur + +b.dataset.d);
+    PD.store.set('goals', gs);
+    if (before < g.max && g.cur >= g.max) PD.burst(e.clientX, e.clientY, 14);
+    render();
+  });
+  if (show.includes('goals')) PD.addEditButton(() => PD.editor({
+    title: '나의 목표 편집',
+    hint: '한 줄에 하나씩: 이름 현재/목표\n예) 이번 학기 논문 읽기 12/50',
+    value: goals().map((g) => `${g.name} ${g.cur}/${g.max}`).join('\n'),
+    onSave: (l) => { PD.store.set('goals', parseGoals(l)); render(); },
+    onReset: () => { PD.store.del('goals'); render(); },
+  }));
+  render();
+  setInterval(render, 30000);
+})();
+</script>
+</body>
+</html>

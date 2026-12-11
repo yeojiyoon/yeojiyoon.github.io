@@ -114,7 +114,9 @@
   /* ---------- Mac skin (skin=mac) : Apple 웹페이지 스타일 ---------- */
   const SKIN = PD.param('skin', 'diary');
   PD.skin = SKIN;
-  if (SKIN === 'mac') root.classList.add('skin-mac');
+  const Y2K = SKIN === 'y2k';
+  if (SKIN === 'mac' || Y2K) root.classList.add('skin-mac');
+  if (Y2K) root.classList.add('skin-y2k');
   if (SKIN === 'mac' && PD.param('theme', '') === 'mono' && PD.param('lights', 'gray') !== 'color') root.classList.add('mc-graylights');
   const MAC = {
     //        light: accent, deep           dark: accent, deep
@@ -160,6 +162,34 @@
     };
   }
 
+  /* ---------- Y2K skin (skin=y2k) : 2000년대 파일 탐색기 창 ---------- */
+  const Y2KT = {
+    bubblegum: ['#ff7eb9', '#ffd1e8', '#fff4fa', '#5a2a46'], cherry: ['#ff5c8a', '#ffc2d4', '#fff0f4', '#5c1f33'],
+    lavender: ['#b48cff', '#e6d9ff', '#f8f4ff', '#3f2d63'], sky: ['#5fb8f5', '#cfeaff', '#f3faff', '#1f3e5c'],
+    mint: ['#4fcca8', '#c9f3e7', '#f2fffa', '#1d4a3e'], peach: ['#ff9a70', '#ffe0cf', '#fff7f1', '#5a3324'],
+    lemon: ['#eab930', '#fff0b8', '#fffbea', '#5a4612'], chrome: ['#8c8c9a', '#e4e4ea', '#f7f7f9', '#2a2a33'],
+    midnight: ['#ff7eb9', '#4a2c52', '#231a2a', '#f6e7f0'],
+  };
+  PD.Y2KT = Y2KT;
+  const Y2KMAP = { pink: 'bubblegum', strawberry: 'bubblegum', sakura: 'bubblegum', rose: 'cherry', mono: 'chrome', lilac: 'lavender' };
+  function y2kPalette() {
+    const nm = PD.param('theme', 'bubblegum');
+    let t = Y2KT[nm] || Y2KT[Y2KMAP[nm]] || Y2KT.bubblegum;
+    const col = (P.get('col') || '').split(',').map((h) => '#' + h.trim().replace('#', '')).filter((h) => /^#[0-9a-f]{3,8}$/i.test(h));
+    if (col.length >= 3) t = [col[0], col[1], col[2], col[3] || t[3]];
+    const [a, a2, bg, ink] = t;
+    const mix = (x, y, p) => `color-mix(in srgb, ${x} ${p}%, ${y})`;
+    const n = parseInt(bg.slice(1, 7), 16), dark = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 < 0.4;
+    const deep = mix(a, '#3a0f2a', 72), frame = mix(a, ink, 80);
+    return { dark, v: {
+      '--accent': a, '--accent-deep': deep, '--accent-soft': mix(a2, bg, 75), '--accent-faint': mix(a2, bg, 35), '--accent-2': a2,
+      '--on-accent': '#ffffff', '--card': mix(a2, bg, 30), '--card-solid': mix(a2, bg, 30), '--page': mix(a2, bg, 30),
+      '--y-a2': a2, '--y-bg': bg, '--y-frame': frame, '--y-deep': deep, '--y-white': dark ? mix(bg, '#000', 75) : '#ffffff',
+      '--line': mix(frame, 'transparent', 30), '--dot': mix(a2, 'transparent', 70), '--fill': mix(a2, bg, 60),
+      '--ink': ink, '--muted': mix(ink, bg, 58), '--tape1': 'transparent', '--tape2': 'transparent', '--shadow': 'none',
+    } };
+  }
+
   const accentParam = P.get('accent');
   const themeName = PD.param('theme', SKIN === 'mac' ? 'pink' : 'strawberry');
   const macName = MAC[themeName] ? themeName : DIARY2MAC[themeName] || 'pink';
@@ -170,6 +200,7 @@
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 
   function applyTheme() {
+    if (Y2K) { const y = y2kPalette(); for (const k in y.v) root.style.setProperty(k, y.v[k]); root.dataset.mode = y.dark ? 'dark' : 'light'; document.dispatchEvent(new CustomEvent('pd:theme')); return; }
     const dark = mode === 'dark' || (mode === 'auto' && mq && mq.matches);
     const v = SKIN === 'mac' ? macPalette(macName, accentParam ? accent : null, dark) : palette(accent, dark);
     for (const k in v) root.style.setProperty(k, v[k]);
@@ -202,7 +233,7 @@
     neodgm: { n: 'Neo둥근모', css: 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css', s: 1.02, pixel: 1 },
     silkscreen: { n: 'Silkscreen', q: 'Silkscreen', css: 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css', stack: "'Silkscreen', 'Galmuri11'", s: 0.9, pixel: 1 },
   });
-  const font = FONTS[PD.param('font', SKIN === 'mac' ? 'pretendard' : 'gowun')] || FONTS.gowun;
+  const font = FONTS[PD.param('font', Y2K ? 'galmuri' : SKIN === 'mac' ? 'pretendard' : 'gowun')] || FONTS.gowun;
   const addCss = (href) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); };
   if (font.q) addCss(`https://fonts.googleapis.com/css2?family=${font.q}&display=swap`);
   if (font.css) addCss(font.css);
@@ -286,8 +317,9 @@
     if (!el) return;
     if (!text) { el.style.display = 'none'; return; }
     el.innerHTML = `<span class="label-heart">${PD.icon.heart}</span><span></span>`;
-    el.lastChild.textContent = PD.skin === 'mac' ? String(text).replace(/\s*[♡♥]\s*/g, ' ').trim() : text;
+    el.lastChild.textContent = PD.skin === 'mac' || PD.skin === 'y2k' ? String(text).replace(/\s*[♡♥]\s*/g, ' ').trim() : text;
     if (PD.skin === 'mac') { PD._tabTitle = el.lastChild.textContent; const t = document.querySelector('.mc-tab .tt'); if (t) t.textContent = PD._tabTitle; }
+    if (PD.skin === 'y2k') { PD._tabTitle = String(text).replace(/\s*[♡♥]\s*/g, ' ').trim(); const t = document.querySelector('.y2-ttl'); if (t) t.textContent = `✧ ${PD._tabTitle} ✧`; }
   };
 
   PD.addEditButton = (onClick, tip = '편집') => {
@@ -334,7 +366,7 @@
   const MC_NAMES = { clock: ['⏰', '시계'], dday: ['🎯', 'D-day'], calendar: ['📅', '달력'], weather: ['⛅', '날씨'], habit: ['✅', '습관 트래커'], progress: ['📊', '진행률'],
     pomodoro: ['🍅', '포모도로'], quote: ['📜', '오늘의 명언'], cheer: ['📣', '응원'], random: ['🎡', '뽑기'], todo: ['✅', 'Top 3'], memo: ['📝', '메모'], flashcard: ['🧮', '수식 카드'],
     heatmap: ['🌱', '공부 잔디'], studytime: ['⏳', '공부 시간'], pytorch: ['🔥', 'PyTorch'], links: ['🔗', '바로가기'], reading: ['📖', '읽는 논문'], checklist: ['☑️', '체크리스트'],
-    abstract: ['🌅', 'Abstract'], venues: ['🎪', '학회 마감'], tamagotchi: ['🥚', '다마고치'] };
+    abstract: ['🌅', 'Abstract'], venues: ['🎪', '학회 마감'], tamagotchi: ['🥚', '다마고치'], dbfolder: ['💾', 'DB 폴더'] };
   const IC = {
     back: '<svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     fwd: '<svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -343,6 +375,19 @@
     star: '<svg viewBox="0 0 16 16"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>',
     menu: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   };
+  function buildY2K(card) {
+    const [fav, nm] = MC_NAMES[widgetName] || ['💾', widgetName];
+    const c = document.createElement('div');
+    c.className = 'y2-chrome';
+    c.innerHTML = `<div class="y2-tb"><span class="y2-ico"></span><span class="y2-ttl"></span><i>‒</i><i>□</i><i class="y2-x">♥</i></div>
+      <div class="y2-menu"><span>파일(<u>F</u>)</span><span>편집(<u>E</u>)</span><span>보기(<u>V</u>)</span><span>도움말(<u>H</u>)</span></div>
+      <div class="y2-addr"><b>주소(D)</b><span class="y2-box">💾 C:\\pinkdiary\\<span class="u"></span></span></div>`;
+    c.querySelector('.y2-ico').textContent = fav;
+    c.querySelector('.y2-ttl').textContent = `✧ ${PD._tabTitle || nm} ✧`;
+    c.querySelector('.u').textContent = nm;
+    card.prepend(c);
+    const lab = card.querySelector('.label'); if (lab) lab.classList.add('mc-hide');
+  }
   function buildChrome(card) {
     const [fav, nm] = MC_NAMES[widgetName] || ['🍎', widgetName];
     const title = PD._tabTitle || nm;
@@ -362,6 +407,7 @@
     const card = document.querySelector('.card');
     if (!card) return;
     if (SKIN === 'mac') { buildChrome(card); return; }
+    if (Y2K) { buildY2K(card); return; }
     const tape = document.createElement('span');
     tape.className = 'tape';
     tape.style.transform = `translateX(-50%) rotate(${(PD.hash(widgetName) % 7) - 3}deg)`;

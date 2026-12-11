@@ -356,18 +356,17 @@
     const ck = e.target.closest('.ck.ed'); if (ck) { e.stopPropagation(); toggle(ck.dataset.id, ck.dataset.ck, ck); return; }
     const g = e.target.closest('[data-go]'); if (g) { const k = g.dataset.go; q = ''; $('q').value = ''; go(k === 'root' ? (S.cat ? null : ALL) : k); return; }
     const it = e.target.closest('[data-id]');
-    if (it && e.target.closest('#main')) { sel = it.dataset.id; render(); return; }
+    if (it && e.target.closest('#main')) { sel = it.dataset.id; render(); const x = S.items.find((i) => i.id === sel); if (x && x.url) window.open(x.url, '_blank', 'noopener'); else if (S.demo) dialog('미리보기', '내 DB를 연결하면 누른 파일의 노션 페이지가 새 탭으로 열려요 ✧', '📄'); return; }
     const m = e.target.closest('.menu span');
     if (m) {
       const k = m.dataset.m;
       if (k === 'view') { $('viewbtn').click(); }
       else if (k === 'file') refresh(true);
-      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누른 뒤 아래 <b>노션에서 열기 ↗</b>.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
+      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누르면 노션 페이지가 새 탭으로 열려요.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
       else if (k === 'fav') { ckf = ckf === 'y' ? '' : 'y'; render(); }
       else if (k === 'edit') { $('q').focus(); }
     }
   });
-  document.addEventListener('dblclick', (e) => { const it = e.target.closest('#main [data-id]'); if (!it) return; const x = S.items.find((i) => i.id === it.dataset.id); if (x && x.url) window.open(x.url, '_blank', 'noopener'); });
   $('back').onclick = () => { if (!hist.length) return; fut.push(path); go(hist.pop(), false); };
   $('fwd').onclick = () => { if (!fut.length) return; hist.push(path); go(fut.pop(), false); };
   $('up').onclick = () => go(null);

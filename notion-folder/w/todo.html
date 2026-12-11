@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 Top 3 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: n=3 (칸 수, 최대 6) -->
+<style>
+  .date { font-size: .74rem; color: var(--muted); margin: 6px 2px 4px; flex: none; }
+  .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  .it { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: var(--accent-faint); border: 1.5px dashed var(--line); transition: background .2s; }
+  .it.done { background: var(--accent-soft); border-style: solid; }
+  .num { font-size: .78rem; color: var(--accent-deep); width: 1.1em; text-align: center; flex: none; }
+  .ck { width: 22px; height: 22px; border: 0; background: none; padding: 0; cursor: pointer; flex: none; }
+  .ck svg { width: 100%; height: 100%; fill: transparent; stroke: var(--accent); stroke-width: 2; transition: fill .2s; }
+  .it.done .ck svg { fill: var(--accent); animation: beat .35s ease; }
+  @keyframes beat { 40% { transform: scale(1.3); } }
+  .it input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: .9rem; color: var(--ink); outline: none; user-select: text; }
+  .it input::placeholder { color: var(--muted); opacity: .7; }
+  .it.done input { text-decoration: line-through; text-decoration-color: var(--accent); color: var(--muted); }
+  .foot { flex: none; display: flex; align-items: center; gap: 8px; font-size: .74rem; color: var(--muted); padding-top: 6px; }
+  .foot b { color: var(--accent-deep); font-weight: inherit; }
+  .carry { margin-left: auto; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="date" id="date"></div>
+  <div class="list" id="list"></div>
+  <div class="foot"><span id="sum"></span><button class="btn ghost sm carry" id="carry" style="display:none"></button></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('today’s top 3'));
+  const N = Math.max(1, Math.min(6, +PD.param('n', 3)));
+  const PH = ['가장 중요한 한 가지', '두 번째로 중요한 일', '여유 있으면 할 일', '작은 일 하나', '미뤄 둔 일', '나를 위한 일'];
+  const today = PD.ymd(new Date());
+  const all = () => PD.store.get('days', {});
+  const get = (d) => (all()[d] || Array.from({ length: N }, () => ({ t: '', d: false })));
+  function save(d, items) { const a = all(); a[d] = items; const keys = Object.keys(a).sort(); while (keys.length > 30) delete a[keys.shift()]; PD.store.set('days', a); }
+  function render() {
+    const items = get(today); while (items.length < N) items.push({ t: '', d: false });
+    const now = new Date();
+    document.getElementById('date').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 ${PD.WD[now.getDay()]}요일`;
+    document.getElementById('list').innerHTML = items.slice(0, N).map((it, i) => `<div class="it ${it.d ? 'done' : ''}" data-i="${i}">
+      <span class="num">${i + 1}</span><input value="${PD.esc(it.t)}" placeholder="${PH[i]}" maxlength="60"><button class="ck" aria-label="완료">${PD.icon.heart}</button></div>`).join('');
+    const done = items.slice(0, N).filter((x) => x.d && x.t).length, filled = items.slice(0, N).filter((x) => x.t).length;
+    document.getElementById('sum').innerHTML = filled ? `<b>${done}</b> / ${filled} 완료 ${done && done === filled ? '🎉' : ''}` : '오늘 할 일을 적어 보세요 ✏️';
+    // carry over unfinished from the most recent previous day
+    const prevKey = Object.keys(all()).filter((k) => k < today).sort().pop();
+    const left = prevKey ? all()[prevKey].filter((x) => x.t && !x.d) : [];
+    const free = items.slice(0, N).filter((x) => !x.t).length;
+    const c = document.getElementById('carry');
+    if (left.length && free && !PD.store.get('carried-' + today, false)) { c.style.display = ''; c.textContent = `↩ 지난번 남은 일 ${left.length}개`; c.onclick = () => {
+      const its = get(today); let k = 0; for (let i = 0; i < N && k < left.length; i++) if (!its[i] || !its[i].t) { its[i] = { t: left[k++].t, d: false }; }
+      save(today, its); PD.store.set('carried-' + today, true); render(); }; } else c.style.display = 'none';
+  }
+  const list = document.getElementById('list');
+  list.addEventListener('input', (e) => { const row = e.target.closest('.it'); if (!row) return; const its = get(today); its[+row.dataset.i] = { ...(its[+row.dataset.i] || { d: false }), t: e.target.value }; save(today, its); });
+  list.addEventListener('change', render);
+  list.addEventListener('click', (e) => { const b = e.target.closest('.ck'); if (!b) return; const row = b.closest('.it'); const its = get(today); const it = its[+row.dataset.i] || { t: '', d: false }; if (!it.t) return; it.d = !it.d; its[+row.dataset.i] = it; save(today, its); if (it.d) PD.burst(e.clientX, e.clientY, 9); render(); });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>메모 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: tabs=아이디어|질문|할 말 (메모 탭 이름) -->
+<style>
+  .tabs { display: flex; gap: 4px; margin: 6px 0 6px; flex: none; overflow-x: auto; scrollbar-width: none; }
+  .tab { border: 0; background: transparent; color: var(--muted); font-size: .76rem; padding: 3px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .tab.on { background: var(--accent-soft); color: var(--accent-deep); }
+  .paper { flex: 1; min-height: 0; position: relative; border-radius: 12px; background: var(--accent-faint);
+    background-image: repeating-linear-gradient(transparent 0 25px, var(--line) 25px 26px); background-position: 0 6px; border: 1.5px solid var(--line); }
+  .paper::before { content: ''; position: absolute; left: 26px; top: 0; bottom: 0; border-left: 1.5px solid var(--accent); opacity: .35; }
+  textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; border: 0; outline: none; background: transparent; font: inherit; font-size: .9rem; line-height: 26px; color: var(--ink); padding: 6px 12px 6px 36px; user-select: text; }
+  textarea::placeholder { color: var(--muted); opacity: .7; }
+  .foot { flex: none; display: flex; align-items: center; font-size: .74rem; color: var(--muted); padding-top: 5px; gap: 8px; }
+  .foot .grow { flex: 1; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="paper"><textarea id="ta" spellcheck="false"></textarea></div>
+  <div class="foot"><span id="saved"></span><span class="grow"></span><button class="btn ghost sm" id="stamp">🕒 시간 찍기</button></div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('memo'));
+  const TABS = PD.list('tabs', ['💡 아이디어', '❓ 질문', '📌 메모']);
+  const PH = ['떠오른 아이디어를 바로 적어 두기…', '교수님·선배께 물어볼 것…', '자유롭게…'];
+  let cur = PD.store.get('tab', 0); if (cur >= TABS.length) cur = 0;
+  const ta = document.getElementById('ta'), saved = document.getElementById('saved');
+  function tabs() { document.getElementById('tabs').innerHTML = TABS.map((t, i) => `<button class="tab ${i === cur ? 'on' : ''}" data-i="${i}">${PD.esc(t)}</button>`).join(''); }
+  function load() { ta.value = PD.store.get('note' + cur, ''); ta.placeholder = PH[cur] || PH[2]; const t = PD.store.get('time' + cur, 0); saved.textContent = t ? `저장됨 · ${new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '자동 저장돼요'; }
+  let tm;
+  ta.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { PD.store.set('note' + cur, ta.value); PD.store.set('time' + cur, Date.now()); load(); }, 400); });
+  document.getElementById('tabs').onclick = (e) => { const b = e.target.closest('.tab'); if (!b) return; PD.store.set('note' + cur, ta.value); cur = +b.dataset.i; PD.store.set('tab', cur); tabs(); load(); };
+  document.getElementById('stamp').onclick = () => { const d = new Date(); const s = `${ta.value && !ta.value.endsWith('\n') ? '\n' : ''}[${d.getMonth() + 1}/${d.getDate()} ${PD.pad(d.getHours())}:${PD.pad(d.getMinutes())}] `; ta.value += s; ta.focus(); ta.dispatchEvent(new Event('input')); };
+  tabs(); load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>학회 마감 & 바로가기 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: tab=dl|go  cats=ML,CV,MM  star=1 (관심 학회만)  conf=1 (개최일도 표시)  tz=Asia/Seoul -->
+<style>
+  .top { display: flex; align-items: center; gap: 8px; }
+  .tabs { margin-left: auto; display: flex; gap: 4px; background: var(--accent-faint); border-radius: 999px; padding: 3px; }
+  .tabs button { white-space: nowrap; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .78rem; padding: 4px 11px; border-radius: 999px; cursor: pointer; }
+  .tabs button.on { background: var(--accent); color: var(--on-accent); }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; margin: 8px 0 6px; }
+  .chip { border: 1.5px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: .72rem; padding: 2px 9px; border-radius: 999px; cursor: pointer; }
+  .chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
+  .hero { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: linear-gradient(120deg, var(--accent-soft), var(--accent-faint)); margin-bottom: 8px; }
+  .hero .big { font-size: 1.9rem; font-weight: 700; color: var(--accent-deep); line-height: 1; min-width: 74px; text-align: center; }
+  .hero .who { font-weight: 700; }
+  .hero .cd { font-variant-numeric: tabular-nums; font-size: .8rem; color: var(--muted); }
+  .list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+  .row { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 13px; border: 1.5px solid var(--line); text-decoration: none; color: var(--ink); transition: transform .15s, border-color .2s, background .2s; }
+  .row:hover { transform: translateY(-1px); border-color: var(--accent); background: var(--accent-faint); }
+  .row.soon { border-color: var(--accent); }
+  .row.conf { border-style: dashed; }
+  .dd { font-weight: 700; font-size: 1.02rem; text-align: center; color: var(--accent-deep); font-variant-numeric: tabular-nums; }
+  .row.conf .dd { color: var(--muted); font-size: .9rem; }
+  .nm { min-width: 0; }
+  .nm b { font-size: .92rem; }
+  .nm .k { white-space: nowrap; font-size: .72rem; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); }
+  .nm .k.conf { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .nm .est { white-space: nowrap; font-size: .68rem; margin-left: 4px; padding: 1px 6px; border-radius: 999px; border: 1px dashed var(--muted); color: var(--muted); }
+  .nm .s { font-size: .74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .when { font-size: .74rem; color: var(--muted); text-align: right; white-space: nowrap; }
+  .star { border: 0; background: none; cursor: pointer; font-size: .95rem; padding: 0 2px; opacity: .35; filter: grayscale(1); }
+  .star.on { opacity: 1; filter: none; }
+  .grp { font-size: .78rem; color: var(--muted); margin: 8px 2px 4px; font-weight: 700; }
+  .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .v { border: 1.5px solid var(--line); border-radius: 13px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .v:hover { border-color: var(--accent); }
+  .v .h { display: flex; align-items: center; gap: 5px; }
+  .v .h b { font-size: .9rem; }
+  .v .r { font-size: .64rem; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); }
+  .v .f { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v .ls { display: flex; gap: 4px; flex-wrap: wrap; }
+  .v .ls a, .tl a { font-size: .7rem; text-decoration: none; color: var(--ink); background: var(--accent-faint); border-radius: 8px; padding: 2px 7px; }
+  .v .ls a:hover, .tl a:hover { background: var(--accent-soft); }
+  .tl { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tl a { font-size: .76rem; padding: 4px 9px; }
+  .foot { font-size: .66rem; color: var(--muted); margin-top: 6px; text-align: right; }
+  .empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 20px 0; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top"><div class="label" id="label"></div>
+    <div class="tabs"><button data-t="dl">⏰ 마감</button><button data-t="go">🔗 바로가기</button></div></div>
+  <div class="chips" id="chips"></div>
+  <div class="list scroll" id="body"></div>
+  <div class="foot" id="foot"></div>
+</div>
+<script>
+(() => {
+  const D = {"C":[{"id":"neurips","name":"NeurIPS","full":"Neural Information Processing Systems","cat":["ML"],"rank":"A*","star":true,"site":"https://neurips.cc","acc":"https://papers.nips.cc","ev":[["paper","2027-05-06T23:59:59-12:00",true,"2026 기준 예상 (초록은 며칠 앞)"],["conf","2027-12-06/2027-12-12",true,"12월 · 유럽 개최 (도시·날짜 미정)"]]},{"id":"icml","name":"ICML","full":"International Conference on Machine Learning","cat":["ML"],"rank":"A*","star":true,"site":"https://icml.cc/Conferences/2027","acc":"https://proceedings.mlr.press","ev":[["abs","2027-01-14T23:59:59-12:00",false,""],["paper","2027-01-22T23:59:59-12:00",false,"저자당 20편 제한 · 2단계 리뷰"],["conf","2027-07-31/2027-08-06",false,"Rio de Janeiro, Brazil"]]},{"id":"iclr","name":"ICLR","full":"International Conference on Learning Representations","cat":["ML"],"rank":"A*","star":true,"site":"https://iclr.cc","acc":"https://openreview.net/group?id=ICLR.cc","ev":[["conf","2027-04-26/2027-04-28",false,"2027 마감(9/16)은 지남"],["paper","2027-09-22T23:59:59-12:00",true,"ICLR 2028 · 2027 기준 예상"]]},{"id":"aistats","name":"AISTATS","full":"Artificial Intelligence and Statistics","cat":["ML","IT"],"rank":"A","star":false,"site":"https://aistats.org","acc":"https://proceedings.mlr.press","ev":[["conf","2027-05-03/2027-05-06",false,"Montréal, Canada"],["paper","2027-10-07T23:59:59-12:00",true,"AISTATS 2028 · 예상"]]},{"id":"uai","name":"UAI","full":"Uncertainty in Artificial Intelligence","cat":["ML"],"rank":"A","star":false,"site":"https://www.auai.org","acc":"https://proceedings.mlr.press","ev":[["paper","2027-02-12T23:59:59-12:00",true,"공식 CFP 전 · 예상"]]},{"id":"colt","name":"COLT","full":"Conference on Learning Theory","cat":["ML","IT"],"rank":"A*","star":false,"site":"https://learningtheory.org/colt2027/","acc":"https://proceedings.mlr.press","ev":[["paper","2027-01-29T23:59:59-12:00",false,""],["conf","2027-06-28/2027-07-02",false,"Tokyo, Japan"]]},{"id":"cpal","name":"CPAL","full":"Conference on Parsimony and Learning","cat":["ML"],"rank":"신생","star":true,"site":"https://cpal.cc","acc":"https://proceedings.mlr.press","ev":[["paper","2026-12-05T23:59:59-12:00",false,"표현학습·희소성 특화"],["conf","2027-03-23/2027-03-26",false,"Tokyo, Japan"]]},{"id":"aaai","name":"AAAI","full":"AAAI Conference on Artificial Intelligence","cat":["ML"],"rank":"A*","star":false,"site":"https://aaai.org/conference/aaai/aaai-27/","acc":"https://ojs.aaai.org/index.php/AAAI","ev":[["conf","2027-02-16/2027-02-23",false,"Montréal, Canada"],["abs","2027-07-21T23:59:59-12:00",true,"AAAI 2028 · 예상"],["paper","2027-07-28T23:59:59-12:00",true,"AAAI 2028 · 예상"]]},{"id":"ijcai","name":"IJCAI","full":"International Joint Conference on AI","cat":["ML"],"rank":"A*","star":false,"site":"https://2027.ijcai.org","acc":"https://www.ijcai.org/proceedings","ev":[["abs","2027-01-04T23:59:59-12:00",false,""],["paper","2027-01-11T23:59:59-12:00",false,""],["conf","2027-08-07/2027-08-13",false,"Kyoto, Japan"]]},{"id":"cvpr","name":"CVPR","full":"Computer Vision and Pattern Recognition","cat":["CV"],"rank":"A*","star":true,"site":"https://cvpr.thecvf.com/Conferences/2027","acc":"https://openaccess.thecvf.com","ev":[["conf","2027-06-20/2027-06-25",false,"Seattle · 2027 마감(11/16)은 지남"],["paper","2027-11-12T23:59:59-12:00",true,"CVPR 2028 · 예상"]]},{"id":"iccv","name":"ICCV","full":"International Conference on Computer Vision","cat":["CV"],"rank":"A*","star":true,"site":"https://iccv.thecvf.com","acc":"https://openaccess.thecvf.com","ev":[["abs","2027-03-01T23:59:59-12:00",true,"2025 기준 예상 (등록)"],["paper","2027-03-08T23:59:59-12:00",true,"2025 기준 예상"],["conf","2027-10-02/2027-10-08",false,"Hong Kong"]]},{"id":"eccv","name":"ECCV","full":"European Conference on Computer Vision","cat":["CV"],"rank":"A*","star":true,"site":"https://eccv.ecva.net","acc":"https://www.ecva.net/papers.php","ev":[["paper","2028-03-07T23:59:59-12:00",true,"ECCV 2028 · 짝수 해 개최 · 예상"]]},{"id":"wacv","name":"WACV","full":"Winter Conference on Applications of CV","cat":["CV"],"rank":"A","star":false,"site":"https://wacv.thecvf.com","acc":"https://openaccess.thecvf.com","ev":[["conf","2027-01-04/2027-01-08",false,"Orlando, FL"],["paper","2027-06-25T23:59:59-12:00",true,"WACV 2028 1라운드 · 예상"]]},{"id":"bmvc","name":"BMVC","full":"British Machine Vision Conference","cat":["CV"],"rank":"A","star":false,"site":"https://britishmachinevisionassociation.github.io/bmvc","acc":"https://bmva-archive.org.uk/bmvc/","ev":[["paper","2027-05-28T23:59:59-12:00",true,"2026 기준 예상"]]},{"id":"threedv","name":"3DV","full":"International Conference on 3D Vision","cat":["CV"],"rank":"B","star":false,"site":"https://3dvconf.github.io/2027/","acc":"","ev":[["conf","2027-04-06/2027-04-09",false,"Thessaloniki, Greece"]]},{"id":"icpr","name":"ICPR","full":"International Conference on Pattern Recognition","cat":["CV"],"rank":"B","star":false,"site":"https://www.icpr2027.com","acc":"","ev":[["abs","2027-03-01T23:59:59-12:00",false,"등록 · 일정 잠정"],["paper","2027-03-08T23:59:59-12:00",false,"일정 잠정"],["conf","2027-10-04/2027-10-06",false,"Online"]]},{"id":"icdar","name":"ICDAR","full":"Document Analysis and Recognition","cat":["CV","MM"],"rank":"A","star":false,"site":"https://icdar2027.org","acc":"","ev":[["abs","2027-02-26T23:59:59-12:00",false,""],["paper","2027-03-05T23:59:59-12:00",false,"학회 트랙"],["conf","2027-08-18/2027-08-22",false,"Kuala Lumpur"]]},{"id":"fg","name":"FG","full":"Automatic Face and Gesture Recognition","cat":["CV"],"rank":"B","star":false,"site":"https://fg2027.ieee-biometrics.org","acc":"","ev":[["conf","2027-04-27/2027-04-29",false,"Marrakesh, Morocco"]]},{"id":"accv","name":"ACCV","full":"Asian Conference on Computer Vision","cat":["CV"],"rank":"B","star":false,"site":"https://accv2026.org","acc":"https://openaccess.thecvf.com","ev":[["conf","2026-12-16/2026-12-18",false,"Osaka · 짝수 해 개최"]]},{"id":"acmmm","name":"ACM MM","full":"ACM International Conference on Multimedia","cat":["MM"],"rank":"A*","star":true,"site":"https://2027.acmmm.org","acc":"https://dl.acm.org/conference/mm","ev":[["abs","2027-03-25T23:59:59-12:00",true,"2026 기준 예상"],["paper","2027-04-01T23:59:59-12:00",true,"2026 기준 예상"],["conf","2027-11-08/2027-11-12",false,"Hong Kong"]]},{"id":"icme","name":"ICME","full":"IEEE International Conference on Multimedia & Expo","cat":["MM"],"rank":"A","star":false,"site":"https://2027.ieeeicme.org","acc":"","ev":[["paper","2026-12-30T23:59:59-12:00",false,""],["conf","2027-07-13/2027-07-17",false,"Xiamen, China"]]},{"id":"icmr","name":"ICMR","full":"ACM International Conference on Multimedia Retrieval","cat":["MM","IR"],"rank":"A","star":false,"site":"http://www.acmicmr.org","acc":"https://dl.acm.org/conference/icmr","ev":[["paper","2027-01-25T23:59:59-12:00",true,"2026 기준 예상"]]},{"id":"acl","name":"ACL","full":"Association for Computational Linguistics","cat":["NLP"],"rank":"A*","star":false,"site":"https://2027.aclweb.org","acc":"https://aclanthology.org","ev":[["paper","2027-01-04T23:59:59-12:00",false,"ARR 1월 사이클"],["conf","2027-08-20/2027-08-22",false,"Kyoto, Japan"]]},{"id":"emnlp","name":"EMNLP","full":"Empirical Methods in NLP","cat":["NLP"],"rank":"A*","star":false,"site":"https://aclweb.org/portal/","acc":"https://aclanthology.org","ev":[["paper","2027-05-25T23:59:59-12:00",true,"ARR 5월 사이클 · 예상"]]},{"id":"naacl","name":"NAACL","full":"North American Chapter of the ACL","cat":["NLP"],"rank":"A","star":false,"site":"https://2027.naacl.org","acc":"https://aclanthology.org","ev":[["other","2026-12-23T23:59:59-12:00",false,"ARR 심사 완료 논문 커밋"],["conf","2027-06-01/2027-06-05",false,"San Francisco"]]},{"id":"colm","name":"COLM","full":"Conference on Language Modeling","cat":["NLP","ML"],"rank":"신생","star":false,"site":"https://colmweb.org","acc":"https://openreview.net/group?id=colmweb.org","ev":[["abs","2027-03-26T23:59:59-12:00",true,"2026 기준 예상"],["paper","2027-03-31T23:59:59-12:00",true,"2026 기준 예상"]]},{"id":"icassp","name":"ICASSP","full":"Acoustics, Speech and Signal Processing","cat":["SP"],"rank":"B","star":false,"site":"https://2027.ieeeicassp.org","acc":"https://ieeexplore.ieee.org","ev":[["conf","2027-05-16/2027-05-21",false,"Toronto"],["paper","2027-09-22T23:59:59-12:00",true,"ICASSP 2028 · 예상"]]},{"id":"interspeech","name":"Interspeech","full":"Conference of the ISCA","cat":["SP"],"rank":"A","star":false,"site":"https://interspeech2027.org","acc":"https://www.isca-archive.org","ev":[["paper","2027-02-10T11:59:59+00:00",false,""],["conf","2027-08-29/2027-09-02",false,"São Paulo"]]},{"id":"isit","name":"ISIT","full":"IEEE International Symposium on Information Theory","cat":["IT"],"rank":"A","star":true,"site":"https://2027.ieee-isit.org","acc":"https://ieeexplore.ieee.org","ev":[["paper","2027-01-10T23:59:59-12:00",false,""],["conf","2027-06-27/2027-07-02",false,"Sorrento, Italy"]]},{"id":"itw","name":"ITW","full":"IEEE Information Theory Workshop","cat":["IT"],"rank":"B","star":false,"site":"https://www.itsoc.org/conferences","acc":"","ev":[["paper","2027-04-15T23:59:59-12:00",true,"매년 봄 마감 · 예상"]]},{"id":"sigir","name":"SIGIR","full":"Research and Development in Information Retrieval","cat":["IR"],"rank":"A*","star":false,"site":"https://sigir2027.org","acc":"https://dl.acm.org/conference/sigir","ev":[["abs","2027-01-14T23:59:59-12:00",false,""],["paper","2027-01-21T23:59:59-12:00",false,""],["conf","2027-07-20/2027-07-22",false,"San Jose"]]},{"id":"kdd","name":"KDD","full":"Knowledge Discovery and Data Mining","cat":["IR"],"rank":"A*","star":false,"site":"https://kdd.org","acc":"https://dl.acm.org/conference/kdd","ev":[["paper","2027-02-05T23:59:59-12:00",true,"2차 사이클 · 예상"],["conf","2027-08-01/2027-08-05",false,"San Jose"]]},{"id":"www","name":"WWW","full":"The Web Conference","cat":["IR"],"rank":"A*","star":false,"site":"https://www2027.thewebconf.org","acc":"https://dl.acm.org/conference/www","ev":[["conf","2027-05-10/2027-05-14",false,"Dublin"]]},{"id":"rss","name":"RSS","full":"Robotics: Science and Systems","cat":["RO"],"rank":"A*","star":false,"site":"https://roboticsconference.org","acc":"https://www.roboticsproceedings.org","ev":[["abs","2026-12-04T23:59:59-12:00",false,"초록 마감"],["conf","2027-07-06/2027-07-11",false,""]]},{"id":"icra","name":"ICRA","full":"IEEE International Conference on Robotics and Automation","cat":["RO"],"rank":"A*","star":false,"site":"https://2027.ieee-icra.org","acc":"https://ieeexplore.ieee.org","ev":[["conf","2027-05-24/2027-05-28",false,"서울 코엑스! 🇰🇷"]]},{"id":"iros","name":"IROS","full":"Intelligent Robots and Systems","cat":["RO"],"rank":"A","star":false,"site":"https://2027.ieee-iros.org","acc":"https://ieeexplore.ieee.org","ev":[["paper","2027-03-01T23:59:59-12:00",false,""],["conf","2027-09-27/2027-10-01",false,"Florence, Italy"]]},{"id":"corl","name":"CoRL","full":"Conference on Robot Learning","cat":["RO","ML"],"rank":"A","star":false,"site":"https://www.corl.org","acc":"https://proceedings.mlr.press","ev":[["paper","2027-05-28T23:59:59-12:00",true,"2026 기준 예상"]]},{"id":"kccv","name":"KCCV","full":"한국컴퓨터비전학회 학술대회","cat":["KR","CV"],"rank":"국내","star":false,"site":"https://www.google.com/search?q=KCCV+2027+%ED%95%9C%EA%B5%AD%EC%BB%B4%ED%93%A8%ED%84%B0%EB%B9%84%EC%A0%84%ED%95%99%ED%9A%8C","acc":"","ev":[["paper","2027-05-29T23:59:59+09:00",true,"매년 봄 마감 · 정확한 날짜 확인 필요"],["conf","2027-08-02/2027-08-04",true,"매년 8월 초 · 예상"]]},{"id":"kcc","name":"KCC","full":"한국컴퓨터종합학술대회 (정보과학회)","cat":["KR"],"rank":"국내","star":false,"site":"https://www.kiise.or.kr","acc":"","ev":[["paper","2027-04-24T23:59:59+09:00",true,"매년 4~5월 마감 · 예상"],["conf","2027-06-30/2027-07-02",true,"매년 6월 말~7월 초 · 예상"]]},{"id":"ipiu","name":"IPIU","full":"영상처리 및 이해에 관한 워크샵","cat":["KR","CV"],"rank":"국내","star":false,"site":"https://www.google.com/search?q=IPIU+2027+%EC%98%81%EC%83%81%EC%B2%98%EB%A6%AC+%EC%9B%8C%ED%81%AC%EC%83%B5","acc":"","ev":[["paper","2026-12-18T23:59:59+09:00",true,"매년 12월 마감 · 예상"],["conf","2027-02-03/2027-02-05",true,"매년 2월 · 예상"]]}],"J":[["TPAMI","https://www.computer.org/csdl/journal/tp","CV"],["IJCV","https://link.springer.com/journal/11263","CV"],["TIP","https://signalprocessingsociety.org/publications-resources/ieee-transactions-image-processing","CV"],["TMM","https://signalprocessingsociety.org/publications-resources/ieee-transactions-multimedia","MM"],["JMLR","https://www.jmlr.org","ML"],["TMLR","https://jmlr.org/tmlr/","ML"],["IEEE TIT","https://www.itsoc.org/publications/transactions","IT"],["Entropy","https://www.mdpi.com/journal/entropy","IT"]],"T":[["⏰ ccfddl 마감 모음","https://ccfddl.com"],["🗓 AI Deadlines","https://aideadlin.es"],["📋 OpenReview","https://openreview.net"],["🏅 CORE 순위","https://portal.core.edu.au/conf-ranks/"],["📊 Google Scholar Metrics","https://scholar.google.com/citations?view_op=top_venues&hl=ko&vq=eng_computervisionpatternrecognition"],["📚 dblp","https://dblp.org"],["🧾 CVF Open Access","https://openaccess.thecvf.com"],["📘 PMLR","https://proceedings.mlr.press"],["🎨 CVPR 템플릿","https://github.com/cvpr-org/author-kit"],["🕰 AoE 시계","https://time.is/Anywhere_on_Earth"]],"CATS":{"ML":"🧠 머신러닝","CV":"👁 비전","MM":"🌈 멀티모달","NLP":"💬 언어","SP":"🎧 음성","IT":"📡 정보이론","IR":"🔎 검색·데이터","RO":"🤖 로보틱스","KR":"🇰🇷 국내"},"updated":"2026.12.02"};
+  PD.label(document.getElementById('label'), PD.title('conference ♡'));
+  const TZ = PD.param('tz', 'Asia/Seoul');
+  const KIND = { abs: '초록', paper: '논문 마감', other: '커밋·기타', conf: '개최' };
+  let tab = PD.store.get('tab', PD.param('tab', 'dl'));
+  let cat = PD.store.get('cat', PD.flag('star') ? 'STAR' : 'ALL');
+  let showConf = PD.store.get('conf', PD.flag('conf'));
+  const defStar = D.C.filter((c) => c.star).map((c) => c.id);
+  const stars = () => new Set(PD.store.get('stars', defStar));
+  const custom = () => PD.store.get('custom', []);
+  const allowCats = PD.param('cats', '') ? PD.param('cats').split(',') : null;
+  const confs = () => [...D.C, ...custom().map((x, i) => ({ id: 'u' + i, name: x.name, full: '내가 추가한 일정', cat: ['MY'], site: x.url || '', ev: [['paper', x.date + 'T23:59:59-12:00', false, x.note || '']] }))];
+
+  const fmt = (d) => new Intl.DateTimeFormat('ko-KR', { timeZone: TZ, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  const fmtDay = (s) => { const [a, b] = s.split('/'); const f = (x) => { const [y, m, d] = x.split('-'); return `${+m}/${+d}`; }; return b ? `${f(a)}–${f(b)}` : f(a); };
+  function events() {
+    const now = Date.now(), st = stars(), out = [];
+    for (const c of confs()) {
+      if (allowCats && !c.cat.some((k) => allowCats.includes(k)) && !c.cat.includes('MY')) continue;
+      if (cat === 'STAR' && !st.has(c.id) && !c.cat.includes('MY')) continue;
+      if (cat !== 'ALL' && cat !== 'STAR' && !c.cat.includes(cat)) continue;
+      for (const [k, when, est, note] of c.ev) {
+        if (k === 'conf') {
+          if (!showConf) continue;
+          const [a, b] = when.split('/'); const end = new Date((b || a) + 'T23:59:59+09:00').getTime();
+          if (end < now) continue;
+          out.push({ c, k, est, note, t: new Date(a + 'T00:00:00+09:00').getTime(), label: fmtDay(when) });
+        } else {
+          const t = new Date(when).getTime(); if (t < now - 864e5) continue;
+          out.push({ c, k, est, note, t, label: fmt(new Date(t)) + (TZ === 'Asia/Seoul' ? ' KST' : '') });
+        }
+      }
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+  const dday = (t) => { const d = Math.ceil((t - Date.now()) / 864e5); return d <= 0 ? (t > Date.now() ? 'D-day' : '끝') : 'D-' + d; };
+
+  function chips() {
+    const cs = ['ALL', 'STAR', ...Object.keys(D.CATS).filter((k) => !allowCats || allowCats.includes(k))];
+    const name = { ALL: '전체', STAR: '⭐ 관심', ...D.CATS };
+    document.getElementById('chips').innerHTML = cs.map((k) => `<button class="chip ${k === cat ? 'on' : ''}" data-c="${k}">${name[k]}</button>`).join('') +
+      (tab === 'dl' ? `<button class="chip ${showConf ? 'on' : ''}" data-x="conf">🎪 개최일</button>` : '');
+  }
+
+  let timer;
+  function renderDL() {
+    const ev = events(), st = stars(), body = document.getElementById('body');
+    const first = ev.find((e) => e.k !== 'conf' && e.t > Date.now());
+    let h = '';
+    if (first) h += `<div class="hero"><div class="big">${dday(first.t)}</div><div><div class="who">${PD.esc(first.c.name)} · ${KIND[first.k]}${first.est ? ' <span class="est" style="font-size:.68rem">예상</span>' : ''}</div><div class="cd" id="cd"></div><div class="cd">${first.label}</div></div></div>`;
+    if (!ev.length) h += '<div class="empty">보여줄 일정이 없어요 🌷<br>필터를 바꾸거나 ⭐로 관심 학회를 골라 보세요</div>';
+    h += ev.map((e) => {
+      const soon = e.k !== 'conf' && e.t - Date.now() < 14 * 864e5;
+      return `<a class="row ${soon ? 'soon' : ''} ${e.k === 'conf' ? 'conf' : ''}" href="${PD.esc(e.c.site || '#')}" target="_blank" rel="noopener">
+        <div class="dd">${e.k === 'conf' ? '🎪' : dday(e.t)}</div>
+        <div class="nm"><button class="star ${st.has(e.c.id) ? 'on' : ''}" data-s="${e.c.id}" title="관심 학회">⭐</button><b>${PD.esc(e.c.name)}</b><span class="k ${e.k === 'conf' ? 'conf' : ''}">${KIND[e.k]}</span>${e.est ? '<span class="est">예상</span>' : ''}
+          <div class="s">${PD.esc(e.note || e.c.full)}</div></div>
+        <div class="when">${e.label}</div></a>`;
+    }).join('');
+    body.innerHTML = h;
+    clearInterval(timer);
+    if (first) { const tick = () => { const s = Math.max(0, (first.t - Date.now()) / 1000 | 0); const el = document.getElementById('cd'); if (el) el.textContent = `${s / 86400 | 0}일 ${String(s % 86400 / 3600 | 0).padStart(2, '0')}:${String(s % 3600 / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} 남음 (AoE 기준)`; }; tick(); timer = setInterval(tick, 1000); }
+  }
+  function renderGO() {
+    clearInterval(timer);
+    const st = stars(); const body = document.getElementById('body');
+    const keys = Object.keys(D.CATS).filter((k) => (cat === 'ALL' || cat === 'STAR' || cat === k) && (!allowCats || allowCats.includes(k)));
+    let h = '';
+    for (const k of keys) {
+      const cs = D.C.filter((c) => c.cat[0] === k && (cat !== 'STAR' || st.has(c.id)));
+      const js = cat === 'STAR' ? [] : D.J.filter((j) => j[2] === k);
+      if (!cs.length && !js.length) continue;
+      h += `<div class="grp">${D.CATS[k]}</div><div class="vgrid">` + cs.map((c) => `<div class="v"><div class="h"><button class="star ${st.has(c.id) ? 'on' : ''}" data-s="${c.id}">⭐</button><b>${PD.esc(c.name)}</b>${c.rank ? `<span class="r">${PD.esc(c.rank)}</span>` : ''}</div>
+        <div class="f">${PD.esc(c.full)}</div><div class="ls"><a href="${PD.esc(c.site)}" target="_blank" rel="noopener">🏠 홈</a>${c.acc ? `<a href="${PD.esc(c.acc)}" target="_blank" rel="noopener">📄 논문</a>` : ''}<a href="https://dblp.org/search?q=${encodeURIComponent(c.name)}" target="_blank" rel="noopener">🔍 dblp</a></div></div>`).join('') +
+        js.map((j) => `<div class="v"><div class="h"><b>${PD.esc(j[0])}</b><span class="r">저널</span></div><div class="f">상시 투고</div><div class="ls"><a href="${PD.esc(j[1])}" target="_blank" rel="noopener">🏠 홈</a></div></div>`).join('') + '</div>';
+    }
+    if (cat === 'ALL') h += `<div class="grp">🧰 도구</div><div class="tl">${D.T.map(([n, u]) => `<a href="${PD.esc(u)}" target="_blank" rel="noopener">${PD.esc(n)}</a>`).join('')}</div>`;
+    body.innerHTML = h || '<div class="empty">⭐ 관심 학회가 아직 없어요</div>';
+  }
+  function render() {
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    chips(); tab === 'dl' ? renderDL() : renderGO();
+    document.getElementById('foot').textContent = `${D.updated} 기준 · '예상'은 작년 일정으로 추정 · 공식 CFP 확인 필수`;
+  }
+  document.addEventListener('click', (e) => {
+    const s = e.target.closest('[data-s]');
+    if (s) { e.preventDefault(); e.stopPropagation(); const st = stars(); st.has(s.dataset.s) ? st.delete(s.dataset.s) : st.add(s.dataset.s); PD.store.set('stars', [...st]); if (st.has(s.dataset.s)) PD.burst(e.clientX, e.clientY, 5); render(); return; }
+    const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; PD.store.set('tab', tab); render(); return; }
+    const c = e.target.closest('[data-c]'); if (c) { cat = c.dataset.c; PD.store.set('cat', cat); render(); return; }
+    const x = e.target.closest('[data-x]'); if (x) { showConf = !showConf; PD.store.set('conf', showConf); render(); }
+  });
+  PD.addEditButton(() => PD.editor({
+    title: '내 마감 추가', hint: '한 줄에 하나씩: 이름 YYYY-MM-DD 메모 (예: 랩 세미나 발표 2027-01-15 슬라이드)',
+    value: custom().map((x) => `${x.name} ${x.date}${x.note ? ' ' + x.note : ''}`).join('\n'),
+    onSave: (lines) => { PD.store.set('custom', lines.map((l) => { const m = /^(.*?)\s+(\d{4}-\d{2}-\d{2})\s*(.*)$/.exec(l); return m && { name: m[1], date: m[2], note: m[3] }; }).filter(Boolean)); render(); },
+    onReset: () => { PD.store.del('custom'); render(); },
+  }), '내 마감 추가');
+  render();
+  setInterval(() => tab === 'dl' && renderDL(), 60 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

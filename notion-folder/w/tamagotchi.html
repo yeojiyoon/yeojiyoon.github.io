@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>다마고치 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261203a"><script src="assets/common.js?v=20261203a"></script>
+<!-- params: name=말랑이 (펫 이름)  src=study (공부 기록을 읽어 올 위젯 id · 기본은 이 위젯의 id) -->
+<style>
+  .card { gap: 0; }
+  .shell { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  .lcd { position: relative; flex: 1; min-height: 120px; border-radius: 16px; overflow: hidden;
+    background: var(--accent-faint); border: 2px solid var(--accent-soft); box-shadow: inset 0 2px 6px rgba(0,0,0,.05); }
+  html.skin-mac .lcd { border-radius: 10px; border-width: 1px; border-color: var(--line); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; object-fit: contain; }
+  .bubble { position: absolute; left: 10px; top: 8px; max-width: calc(100% - 20px); font-size: .74rem; line-height: 1.35; padding: 5px 10px;
+    background: var(--card-solid, #fff); color: var(--ink); border-radius: 12px; border: 1.5px solid var(--accent-soft); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+  .bubble:empty { display: none; }
+  .night .lcd { background: #2b2540; border-color: #3a3157; }
+  .stats { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: .74rem; color: var(--muted); }
+  .stat { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .hearts { letter-spacing: 1px; color: var(--accent); font-size: .8rem; }
+  .hearts i { font-style: normal; opacity: .25; }
+  .lv { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+  .lv b { color: var(--ink); font-weight: 600; }
+  .xp { flex: 1; height: 7px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; }
+  .xp i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .4s; }
+  .acts { flex: none; display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+  .acts button { flex: 1 1 0; min-width: 44px; border: 0; cursor: pointer; font: inherit; font-size: .74rem; color: var(--ink);
+    background: var(--accent-faint); border-radius: 12px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; transition: transform .1s, background .2s; }
+  .acts button span { font-size: 1.05rem; line-height: 1.1; }
+  .acts button:hover { background: var(--accent-soft); }
+  .acts button:active { transform: scale(.95); }
+  .acts button:disabled { opacity: .4; cursor: default; }
+  .acts button.hot { background: var(--accent); color: var(--on-accent, #fff); }
+  html.skin-mac .acts button { background: var(--fill); border-radius: 9px; }
+  html.skin-mac .acts button.hot { background: var(--accent); }
+  .study { flex: none; font-size: .68rem; color: var(--muted); text-align: center; }
+  .study b { color: var(--accent-deep); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="shell" id="shell">
+    <div class="lcd"><canvas id="cv"></canvas><div class="bubble" id="bubble"></div></div>
+    <div class="stats" id="stats"></div>
+    <div class="acts" id="acts"></div>
+    <div class="study" id="study"></div>
+  </div>
+</div>
+<script>
+(() => {
+  PD.label(document.getElementById('label'), PD.title('my pet ♡'));
+  const W = 32, H = 20, GROUND = 18;
+  const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
+  const SRC = PD.param('src', PD.param('id', 'main'));
+  const today = () => PD.ymd(new Date());
+
+  /* ---------- state ---------- */
+  const fresh = () => ({ name: PD.param('name', '말랑이'), born: Date.now(), last: Date.now(), stage: 0, form: '',
+    hunger: 3, happy: 3, poop: 0, sick: false, sleep: false, sleptAt: 0, xp: 0,
+    acc: { h: 0, p: 0, d: 0, s: 0 }, studyTotal: 0, goodCare: 0, claimed: { d: '', n: 0 } });
+  let pet = Object.assign(fresh(), PD.store.get('pet', {}));
+  const save = () => PD.store.set('pet', pet);
+
+  const STAGES = ['알', '아기', '어린이', '청소년', '어른'];
+  const NEXT = [{ xp: 0, age: 3 * MIN }, { xp: 40, age: DAY }, { xp: 150, age: 4 * DAY }, { xp: 400, age: 10 * DAY }];
+  const FORMS = { book: '책벌레', star: '반짝', sleepy: '꿀잠' };
+  const stageName = () => (pet.stage === 4 ? `${FORMS[pet.form] || ''} ${pet.name}` : `${STAGES[pet.stage]} ${pet.name}`);
+
+  /* ---------- time passes ---------- */
+  function catchUp(now) {
+    if (pet.stage === 0) { pet.last = now; return; }
+    let el = Math.min(now - pet.last, 14 * DAY);
+    const step = 10 * MIN;
+    while (el >= step) {
+      el -= step;
+      if (pet.sleep && Date.now() - pet.sleptAt > 10 * HOUR) pet.sleep = false;
+      const s = pet.sleep;
+      pet.acc.h += 10; pet.acc.p += 10; if (!s) pet.acc.d += 10;
+      if (pet.acc.h >= (s ? 360 : 180)) { pet.acc.h = 0; pet.hunger = Math.max(0, pet.hunger - 1); }
+      if (pet.acc.p >= (s ? 480 : pet.poop >= 2 ? 120 : 240)) { pet.acc.p = 0; pet.happy = Math.max(0, pet.happy - 1); }
+      if (pet.acc.d >= 300) { pet.acc.d = 0; pet.poop = Math.min(3, pet.poop + 1); }
+      if (pet.hunger === 0 || pet.poop >= 3) { pet.acc.s += 10; if (pet.acc.s >= 600) pet.sick = true; } else pet.acc.s = 0;
+    }
+    pet.last = now - el;
+  }
+  function grow() {
+    const age = Date.now() - pet.born;
+    while (pet.stage < 4 && pet.xp >= NEXT[pet.stage].xp && age >= NEXT[pet.stage].age) {
+      pet.stage++;
+      if (pet.stage === 4) pet.form = pet.studyTotal >= 30 ? 'book' : pet.goodCare >= 40 ? 'star' : 'sleepy';
+      say(pet.stage === 1 ? '태어났어! 안녕 👋' : `${stageName()}(으)로 자랐어! ✨`, 4000);
+      PD.burst(innerWidth / 2, innerHeight / 3, 18);
+    }
+  }
+
+  /* ---------- study snacks (다른 위젯 기록 읽기) ---------- */
+  const read = (w, k) => { try { return JSON.parse(localStorage.getItem(`pinkdiary:${w}:${SRC}:${k}`)); } catch (e) { return null; } };
+  function studyToday() {
+    const t = today();
+    const pomo = read('pomodoro', 'today'); const p = pomo && pomo.d === t ? pomo.n : 0;
+    const ab = read('abstract', 'done') || {}; const a = Object.values(ab).filter((v) => v === t).length;
+    const cl = (read('checklist', 'days') || {})[t]; const c = cl ? Object.keys(cl.done || {}).length : 0;
+    const st = (read('studytime', 'min') || {})[t] || 0; const s = Math.floor(st / 30);
+    const hb = (read('habit', 'checks') || {})[t]; const h = hb ? Object.values(hb).filter(Boolean).length : 0;
+    return { p, a, c, s, h, earned: p + a * 2 + Math.min(c, 6) + s + h };
+  }
+  const snacks = () => { const e = studyToday().earned; const used = pet.claimed.d === today() ? pet.claimed.n : 0; return Math.max(0, e - used); };
+
+  /* ---------- actions ---------- */
+  let mode = 'idle', game = null, anim = { eat: 0, wash: 0, med: 0 }, msg = '', msgUntil = 0;
+  function say(t, ms = 2600) { msg = t; msgUntil = Date.now() + ms; renderBubble(); }
+  const care = () => { if (pet.happy >= 4 && pet.hunger >= 3) pet.goodCare++; };
+  const ACT = {
+    feed() { if (pet.hunger >= 4) return say('배불러… 더는 못 먹어 😵'); pet.hunger++; pet.xp += 2; anim.eat = Date.now(); say('냠냠 🍙'); },
+    snack(e) {
+      if (!snacks()) return say('공부하면 간식이 생겨! 🍅 뽀모도로 · 🌅 Abstract · ☑️ 체크리스트');
+      if (pet.claimed.d !== today()) pet.claimed = { d: today(), n: 0 };
+      pet.claimed.n++; pet.studyTotal++; pet.happy = Math.min(4, pet.happy + 1); pet.hunger = Math.min(4, pet.hunger + 1); pet.xp += 6;
+      anim.eat = Date.now(); say(['공부해서 받은 간식이라 더 맛있어 🍓', '오늘도 열공했구나! 최고야 💗', '이 딸기는 논문 맛이 나… 🍓'][pet.studyTotal % 3]);
+      PD.burst(e.clientX, e.clientY, 8);
+    },
+    play() { if (pet.hunger === 0) return say('배고파서 못 놀아… 🍙 먼저!'); mode = 'game'; game = { round: 0, win: 0, look: 0, shown: 0 }; say('어느 쪽을 볼까? 맞혀 봐! ◀ ▶', 99999); },
+    wash() { if (!pet.poop) return say('이미 반짝반짝해 ✨'); pet.poop = 0; pet.xp += 1; anim.wash = Date.now(); say('개운하다~ 🫧'); },
+    light() { pet.sleep = !pet.sleep; pet.sleptAt = Date.now(); say(pet.sleep ? '잘 자… 💤' : '좋은 아침! ☀️'); },
+    med() { pet.sick = false; pet.acc.s = 0; pet.xp += 1; anim.med = Date.now(); say('으… 써! 그래도 나았어 💊'); },
+  };
+  function guess(dir, e) {
+    game.look = Math.random() < 0.5 ? -1 : 1; game.shown = Date.now(); game.round++;
+    const ok = game.look === dir; if (ok) { game.win++; PD.burst(e.clientX, e.clientY, 6); }
+    if (game.round >= 3) {
+      const won = game.win >= 2; pet.happy = Math.min(4, pet.happy + (won ? 1 : 0)); pet.xp += won ? 4 : 1;
+      mode = 'idle'; say(won ? `${game.win}/3 맞혔다! 신난다 🎾` : `${game.win}/3… 다음엔 이길 거야!`); care(); save(); render();
+    } else say(ok ? `맞았어! (${game.round}/3)` : `땡~ 반대쪽이었어 (${game.round}/3)`, 99999);
+  }
+
+  /* ---------- UI ---------- */
+  const hearts = (n) => '♥'.repeat(n) + `<i>${'♥'.repeat(4 - n)}</i>`;
+  function render() {
+    document.getElementById('shell').classList.toggle('night', pet.sleep);
+    const egg = pet.stage === 0;
+    let xpTxt = '', pct = 100;
+    if (pet.stage < 4) { const n = NEXT[pet.stage]; pct = egg ? Math.min(100, (Date.now() - pet.born) / n.age * 100) : Math.min(100, pet.xp / n.xp * 100); xpTxt = egg ? '부화 중' : `${pet.xp}/${n.xp}`; }
+    const age = PD.dayDiff(new Date(pet.born), new Date());
+    document.getElementById('stats').innerHTML = egg
+      ? `<div class="lv"><b>🥚 ${PD.esc(pet.name)}의 알</b><div class="xp"><i style="width:${pct}%"></i></div><span>${xpTxt}</span></div>`
+      : `<div class="stat">🍙 배부름 <span class="hearts">${hearts(pet.hunger)}</span></div><div class="stat">💗 기분 <span class="hearts">${hearts(pet.happy)}</span></div>
+         <div class="lv"><b>${PD.esc(stageName())}</b><span>D+${age}</span><div class="xp"><i style="width:${pct}%"></i></div><span>${pet.stage < 4 ? xpTxt : 'MAX'}</span></div>`;
+    const acts = document.getElementById('acts');
+    if (mode === 'game') acts.innerHTML = `<button data-g="-1"><span>◀</span>왼쪽</button><button data-g="1"><span>▶</span>오른쪽</button>`;
+    else if (egg) acts.innerHTML = `<button data-a="pat"><span>🤲</span>쓰다듬기</button>`;
+    else {
+      const n = snacks();
+      acts.innerHTML = [
+        pet.sick ? `<button class="hot" data-a="med"><span>💊</span>약</button>` : '',
+        `<button data-a="feed" ${pet.sleep ? 'disabled' : ''}><span>🍙</span>밥</button>`,
+        `<button data-a="snack" class="${n ? 'hot' : ''}" ${pet.sleep ? 'disabled' : ''}><span>🍓</span>간식 ${n}</button>`,
+        `<button data-a="play" ${pet.sleep || pet.sick ? 'disabled' : ''}><span>🎾</span>놀기</button>`,
+        `<button data-a="wash"><span>🫧</span>씻기</button>`,
+        `<button data-a="light"><span>${pet.sleep ? '☀️' : '🌙'}</span>${pet.sleep ? '깨우기' : '재우기'}</button>`,
+      ].join('');
+    }
+    const s = studyToday();
+    document.getElementById('study').innerHTML = egg ? '알이 따뜻해지고 있어요… 곧 태어나요 🐣'
+      : `오늘 공부 간식 🍅${s.p} 🌅${s.a} ☑️${Math.min(s.c, 6)} ⏳${s.s} ✅${s.h} → 남은 간식 <b>${snacks()}</b>`;
+    renderBubble();
+  }
+  function autoMsg() {
+    if (pet.stage === 0) return '';
+    if (pet.sleep) return '';
+    if (pet.sick) return '으슬으슬해… 💊 약 줄래?';
+    if (pet.hunger === 0) return '배고파… 🍙';
+    if (pet.poop >= 2) return '냄새나… 🫧 씻겨 줘!';
+    if (pet.happy <= 1) return '심심해… 🎾 놀아 줘';
+    if (snacks()) return `공부 간식이 ${snacks()}개 있어! 🍓`;
+    return '';
+  }
+  function renderBubble() { const b = document.getElementById('bubble'); b.textContent = Date.now() < msgUntil ? msg : autoMsg(); }
+
+  document.getElementById('acts').addEventListener('click', (e) => {
+    const g = e.target.closest('[data-g]'); if (g) return guess(+g.dataset.g, e);
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    if (b.dataset.a === 'pat') { pet.born -= 20e3; say('알이 꿈틀거려요… 🥚', 1500); grow(); save(); render(); return; }
+    ACT[b.dataset.a](e); care(); grow(); save(); render();
+  });
+
+  /* ---------- pixel art ---------- */
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  cv.width = W; cv.height = H;
+  let C = {};
+  function colors() {
+    const cs = getComputedStyle(document.documentElement);
+    const g = (v, d) => (cs.getPropertyValue(v) || '').trim() || d;
+    C = { ink: '#2b2230', text: g('--ink', '#3a2a33'), acc: g('--accent', '#f29bb4'), deep: g('--accent-deep', '#c0587a'), soft: g('--accent-soft', '#fde3ec'), body: '#ffffff', mute: g('--muted', '#8a7480') };
+  }
+  colors(); document.addEventListener('pd:theme', colors);
+  const px = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) { ctx.fillStyle = c; ctx.fillRect(x | 0, y | 0, 1, 1); } };
+
+  function blob(cx, cy, rx, ry, fill) {
+    const inside = (x, y) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
+    for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+      px(x, y, edge ? C.ink : fill);
+    }
+  }
+  const Z = [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]];
+  const POOP = [[1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [3, 2]];
+  const HEART = [[1, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [1, 2], [2, 2], [3, 2], [2, 3]];
+
+  let pos = 16, dir = 1, frame = 0;
+  function draw() {
+    const now = Date.now();
+    ctx.clearRect(0, 0, W, H);
+    const night = pet.sleep;
+    for (let x = 1; x < W - 1; x += 2) px(x, GROUND + 1, night ? '#5b5080' : C.soft);
+    frame++;
+    const bob = frame % 2;
+
+    if (pet.stage === 0) { // egg
+      const wob = Math.sin(now / 300) > 0.6 ? 1 : 0;
+      blob(16 + wob * (frame % 4 < 2 ? 1 : -1) * 0.5, GROUND - 4.6, 3.6, 4.6, C.body);
+      [[14, 12], [17, 10], [18, 14], [15, 15]].forEach(([x, y]) => px(x + (wob && frame % 4 < 2 ? 1 : 0), y, C.acc));
+      return;
+    }
+    const R = [[0, 0], [3, 2.6], [4.2, 3.6], [5, 4.3], [5.8, 5]][pet.stage];
+    if (!night && mode !== 'game' && !anim.eat && Math.random() < 0.35) { pos += dir; if (pos < R[0] + 3 || pos > W - R[0] - 4 || Math.random() < 0.15) dir = -dir; }
+    if (mode === 'game') pos = 16;
+    const cx = pos, cy = GROUND - R[1] - (night ? 0 : bob * 0.6), rx = R[0], ry = R[1];
+    // head deco behind
+    if (pet.stage === 2) { px(cx - rx * 0.6, cy - ry - 0.4, C.ink); px(cx + rx * 0.6 - 1, cy - ry - 0.4, C.ink); }
+    if (pet.stage === 3) { px(cx, cy - ry - 1, C.deep); px(cx - 1, cy - ry - 2, C.deep); px(cx + 1, cy - ry - 2, C.deep); }
+    blob(cx, cy, rx, ry, C.body);
+    // face
+    const ey = Math.round(cy - ry * 0.15), exL = Math.round(cx - rx * 0.42), exR = Math.round(cx + rx * 0.42) - 1;
+    let lookOff = 0;
+    if (mode === 'game' && game.shown && now - game.shown < 1200) lookOff = game.look;
+    const blink = frame % 14 === 0;
+    if (night) { px(exL, ey, C.ink); px(exL + 1, ey, C.ink); px(exR - 1, ey, C.ink); px(exR, ey, C.ink); }
+    else if (pet.sick) { [[0, 0], [1, 1], [1, 0], [0, 1]].forEach(([a, b]) => { px(exL - 1 + a, ey - 1 + b * 1, C.ink); }); px(exR, ey, C.ink); px(exR + 1, ey - 1, C.ink); }
+    else if (blink) { px(exL, ey, C.ink); px(exR, ey, C.ink); }
+    else { px(exL + lookOff, ey, C.ink); px(exL + lookOff, ey - 1, C.ink); px(exR + lookOff, ey, C.ink); px(exR + lookOff, ey - 1, C.ink); }
+    if (!night) { px(exL - 1, ey + 1, C.acc); px(exR + 1, ey + 1, C.acc); }
+    const my = ey + 2, mx = Math.round(cx) - 1;
+    const eating = anim.eat && now - anim.eat < 1600;
+    if (eating) { if (frame % 2) { px(mx, my, C.ink); px(mx + 1, my, C.ink); px(mx, my + 1, C.ink); px(mx + 1, my + 1, C.ink); } else px(mx, my, C.ink); }
+    else if (night) px(mx + 0.5, my, C.ink);
+    else if (pet.happy >= 3 && !pet.sick) { px(mx - 1, my, C.ink); px(mx, my + 1, C.ink); px(mx + 1, my + 1, C.ink); px(mx + 2, my, C.ink); }
+    else if (pet.happy <= 1 || pet.sick) { px(mx - 1, my + 1, C.ink); px(mx, my, C.ink); px(mx + 1, my, C.ink); px(mx + 2, my + 1, C.ink); }
+    else { px(mx, my, C.ink); px(mx + 1, my, C.ink); }
+    // adult accessories
+    if (pet.stage === 4) {
+      if (pet.form === 'book') { const gc = '#8a8f98'; for (let x = exL - 1; x <= exR + 1; x++) px(x, ey - 2, gc); [exL - 1, exL + 1, exR - 1, exR + 1].forEach((x) => px(x, ey - 1, gc)); const bx = Math.round(cx + rx) - 1; [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]].forEach(([a, b]) => px(bx + a, GROUND - 2 + b, b ? C.deep : C.acc)); }
+      if (pet.form === 'star') { const sx = Math.round(cx), sy = Math.round(cy - ry - 2); [[0, -1], [-1, 0], [0, 0], [1, 0], [0, 1]].forEach(([a, b]) => px(sx + a, sy + b, C.acc)); }
+      if (pet.form === 'sleepy') { const hx = Math.round(cx), hy = Math.round(cy - ry); for (let i = 0; i < 4; i++) for (let j = -i; j <= i; j++) px(hx + j + 1, hy - 3 + i, C.acc); px(hx + 1, hy - 4, C.body); }
+    }
+    // effects
+    if (eating) { const fx = dir > 0 ? cx + rx + 1 : cx - rx - 3; [[1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]].forEach(([a, b]) => px(fx + a, GROUND - 3 + b, b === 2 ? C.ink : C.body)); }
+    if (night) Z.forEach(([a, b]) => px(cx + rx + 1 + a, cy - ry - 3 + b + (frame % 4 < 2 ? 0 : -1), '#c9bff5'));
+    if (anim.wash && now - anim.wash < 1500) for (let i = 0; i < 6; i++) px(cx - rx + ((i * 7 + frame) % (rx * 2 + 2)), cy - ry - 1 - (i % 3), '#9fd8ff');
+    if (anim.med && now - anim.med < 1500) HEART.forEach(([a, b]) => px(cx + rx + a, cy - ry - 2 + b, C.acc));
+    if (pet.sick && !(anim.med && now - anim.med < 1500)) { px(cx + rx, cy - ry - 1, '#9fd8ff'); px(cx + rx, cy - ry, '#9fd8ff'); }
+    if (!night && pet.happy >= 4 && frame % 10 < 4) HEART.forEach(([a, b]) => px(cx - rx - 5 + a, cy - ry - 2 + b, C.acc));
+    for (let i = 0; i < pet.poop; i++) POOP.forEach(([a, b]) => px(W - 6 - i * 5 + a, GROUND - 2 + b, night ? '#8a7aa8' : '#b08968'));
+  }
+
+  /* ---------- loop ---------- */
+  catchUp(Date.now()); grow(); save(); render();
+  setInterval(draw, 450); draw();
+  setInterval(() => { catchUp(Date.now()); grow(); save(); render(); }, 30e3);
+  setInterval(renderBubble, 1000);
+  addEventListener('storage', () => render());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { catchUp(Date.now()); grow(); save(); render(); } });
+
+  PD.addEditButton(() => PD.editor({
+    title: '펫 이름', hint: '첫 줄에 이름을 적어요. 「초기화」를 누르면 새 알부터 다시 시작해요.',
+    value: pet.name,
+    onSave: (l) => { if (l[0]) { pet.name = l[0].slice(0, 10); save(); render(); } },
+    onReset: () => { pet = fresh(); save(); render(); },
+  }), '이름 바꾸기');
+})();
+</script>
+</body>
+</html>

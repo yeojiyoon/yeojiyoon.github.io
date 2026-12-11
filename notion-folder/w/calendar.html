@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>달력 · Pink Diary</title>
+<link rel="stylesheet" href="assets/common.css?v=20261202d"><script src="assets/common.js?v=20261202d"></script>
+<!-- params: marks=YYYY-MM-DD 이름|MM-DD 이름(매년)  start=mon  list=0 -->
+<style>
+  .head { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; flex: none; }
+  .head .ttl { flex: 1; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; min-width: 0; overflow: hidden; }
+  @media (max-width: 380px) { .head .en { display: none; } }
+  .head .m { font-size: 1.35rem; color: var(--ink); }
+  .head .en { font-size: .78rem; color: var(--accent-deep); letter-spacing: .06em; }
+  .head .icon-btn { width: 26px; height: 26px; }
+  .card:has(.edit-btn) .head { padding-right: 30px; }
+  .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 1fr; gap: 2px; }
+  .wd { font-size: .74rem; text-align: center; color: var(--muted); align-self: center; padding-bottom: 2px; }
+  .wd.sun { color: var(--accent-deep); }
+  .day { position: relative; display: flex; align-items: center; justify-content: center; font-size: min(3.6vw, .9rem); border-radius: 10px; cursor: default; min-height: 0; }
+  .day.out { opacity: .32; }
+  .day.sun { color: var(--accent-deep); }
+  .day.sat { color: var(--accent-2); filter: saturate(.8) brightness(.85); }
+  .day.today span { background: var(--accent); color: var(--on-accent); border-radius: 50%; width: 1.9em; height: 1.9em; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px var(--accent-soft); }
+  .day.mark::after { content: ''; position: absolute; bottom: 8%; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .day.today.mark::after { bottom: -1px; }
+  .day[title] { cursor: help; }
+  .events { flex: none; max-height: 34%; margin-top: 6px; padding-top: 6px; border-top: 1.5px dashed var(--line); font-size: .78rem; display: flex; flex-direction: column; gap: 2px; }
+  .events div { display: flex; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .events b { color: var(--accent-deep); font-weight: inherit; min-width: 2.6em; }
+  @media (max-height: 260px) { .events { display: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="label" id="label"></div>
+  <div class="head">
+    <div class="ttl"><span class="m num" id="m"></span><span class="en" id="en"></span></div>
+    <button class="icon-btn" id="prev" aria-label="이전 달"></button>
+    <button class="icon-btn" id="today" aria-label="오늘" style="width:auto;padding:0 10px;font-size:.75rem;border-radius:999px">오늘</button>
+    <button class="icon-btn" id="next" aria-label="다음 달"></button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="events scroll" id="events"></div>
+</div>
+<script>
+(() => {
+  const lab = PD.title('');
+  PD.label(document.getElementById('label'), lab);
+  const monStart = PD.param('start', 'sun') === 'mon';
+  const showList = PD.flag('list', true);
+  const DEF = PD.list('marks', ['12-25 크리스마스 🎄', '01-01 새해 🎍']);
+  document.getElementById('prev').innerHTML = PD.icon.left;
+  document.getElementById('next').innerHTML = PD.icon.right;
+  let view = new Date(); view.setDate(1);
+
+  const parse = (lines) => lines.map((l) => {
+    let m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\s+(.+)$/.exec(l);
+    if (m) return { y: +m[1], mo: +m[2], d: +m[3], name: m[4] };
+    m = /^(\d{1,2})[-./](\d{1,2})\s+(.+)$/.exec(l);
+    if (m) return { y: null, mo: +m[1], d: +m[2], name: m[3] };
+    return null;
+  }).filter(Boolean);
+
+  function render() {
+    const marks = parse(PD.store.get('marks', null) || DEF);
+    const y = view.getFullYear(), mo = view.getMonth();
+    document.getElementById('m').textContent = `${y}. ${mo + 1}월`;
+    document.getElementById('en').textContent = PD.MONTH_EN[mo];
+    const wds = monStart ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
+    let html = wds.map((w) => `<div class="wd ${w === 0 ? 'sun' : ''}">${PD.WD[w]}</div>`).join('');
+    const first = new Date(y, mo, 1);
+    const offset = (first.getDay() - (monStart ? 1 : 0) + 7) % 7;
+    const start = new Date(y, mo, 1 - offset);
+    const todayS = PD.ymd(new Date());
+    const daysInMonth = new Date(y, mo + 1, 0).getDate();
+    const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
+    const monthEvents = [];
+    for (let i = 0; i < cells; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const hits = marks.filter((k) => k.mo === d.getMonth() + 1 && k.d === d.getDate() && (k.y === null || k.y === d.getFullYear()));
+      const out = d.getMonth() !== mo;
+      if (!out) hits.forEach((h) => monthEvents.push({ d: d.getDate(), name: h.name }));
+      const cls = ['day', out && 'out', d.getDay() === 0 && 'sun', d.getDay() === 6 && 'sat', PD.ymd(d) === todayS && 'today', hits.length && 'mark'].filter(Boolean).join(' ');
+      const t = hits.length ? ` title="${PD.esc(hits.map((h) => h.name).join(', '))}"` : '';
+      html += `<div class="${cls}"${t}><span class="num">${d.getDate()}</span></div>`;
+    }
+    document.getElementById('grid').innerHTML = html;
+    const ev = document.getElementById('events');
+    if (showList && monthEvents.length) {
+      ev.style.display = '';
+      ev.innerHTML = monthEvents.map((e) => `<div><b class="num">${mo + 1}/${e.d}</b><span>${PD.esc(e.name)}</span></div>`).join('');
+    } else ev.style.display = 'none';
+  }
+  document.getElementById('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
+  document.getElementById('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
+  document.getElementById('today').onclick = () => { view = new Date(); view.setDate(1); render(); };
+  PD.addEditButton(() => PD.editor({
+    title: '달력 일정 편집',
+    hint: '한 줄에 하나씩\nYYYY-MM-DD 이름  → 그날만\nMM-DD 이름  → 매년 반복 (생일 등)',
+    value: (PD.store.get('marks', null) || DEF).join('\n'),
+    onSave: (l) => { PD.store.set('marks', l); render(); },
+    onReset: () => { PD.store.del('marks'); render(); },
+  }));
+  // move edit button so it doesn't collide with month nav when there is no label
+  render();
+  let lastDay = PD.ymd(new Date());
+  setInterval(() => { const t = PD.ymd(new Date()); if (t !== lastDay) { lastDay = t; render(); } }, 60000);
+})();
+</script>
+</body>
+</html>

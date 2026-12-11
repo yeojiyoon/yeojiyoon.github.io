@@ -237,3 +237,36 @@ html.skin-mac .paper { background-image: none !important; background-color: var(
 html.skin-mac .bunny { filter: saturate(.85); }
 html.skin-mac .paper::before { display: none; }
 html.skin-mac .paper textarea { padding-left: 14px; }
+
+/* ================= Y2K skin (skin=y2k) : 2000년대 파일 탐색기 창 ================= */
+html.skin-y2k body { padding: 6px 9px 10px 6px; letter-spacing: 0; -webkit-font-smoothing: none; }
+html.skin-y2k .card { border: 2px solid var(--y-frame); border-radius: 12px 12px 8px 8px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--y-frame) 45%, transparent); background: var(--page); padding: 0 12px 12px; }
+html.skin-y2k .y2-chrome { flex: none; margin: 0 -12px 10px; user-select: none; }
+html.skin-y2k .y2-tb { height: 27px; display: flex; align-items: center; gap: 5px; padding: 0 6px 0 9px; color: #fff; position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, #fff) 0%, var(--accent) 52%, var(--y-deep) 100%); border-bottom: 2px solid var(--y-frame); }
+html.skin-y2k .y2-tb::before { content: ''; position: absolute; left: 4px; right: 4px; top: 2px; height: 10px; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.08)); pointer-events: none; }
+html.skin-y2k .y2-ico { position: relative; font-size: 13px; }
+html.skin-y2k .y2-ttl { position: relative; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 var(--y-deep); font-size: 12px; }
+html.skin-y2k .y2-tb i { position: relative; width: 18px; height: 16px; border-radius: 5px; border: 1.5px solid #fff; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12)); font-style: normal; font-size: 9px; display: grid; place-items: center; text-shadow: 0 1px 0 var(--y-deep); }
+html.skin-y2k .y2-tb i.y2-x { background: linear-gradient(180deg, #ffb3d1, #ff6f9f); }
+html.skin-y2k .y2-menu { display: flex; gap: 2px; padding: 2px 6px; font-size: 11.5px; background: var(--y-bg); border-bottom: 1px solid color-mix(in srgb, var(--y-frame) 25%, transparent); }
+html.skin-y2k .y2-menu span { padding: 0 5px; border-radius: 4px; }
+html.skin-y2k .y2-addr { display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 11.5px; background: var(--y-bg); border-bottom: 2px solid color-mix(in srgb, var(--y-frame) 40%, transparent); }
+html.skin-y2k .y2-addr b { font-weight: normal; color: var(--muted); }
+html.skin-y2k .y2-box { flex: 1; min-width: 0; height: 20px; display: flex; align-items: center; padding: 0 6px; border: 1.5px solid var(--y-frame); border-radius: 4px; background: var(--y-white); white-space: nowrap; overflow: hidden; }
+html.skin-y2k.nobar .y2-menu, html.skin-y2k.nobar .y2-addr { display: none; }
+html.skin-y2k .btn { border: 1.5px solid var(--y-frame); border-radius: 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 50%, #fff), var(--accent)); color: #fff; text-shadow: 0 1px 0 var(--y-deep); box-shadow: inset 0 -2px 0 var(--y-deep), 1.5px 1.5px 0 color-mix(in srgb, var(--y-frame) 40%, transparent); padding: 5px 13px; font-weight: normal; }
+html.skin-y2k .btn:hover { filter: brightness(1.06); }
+html.skin-y2k .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+html.skin-y2k .btn.ghost, html.skin-y2k .icon-btn, html.skin-y2k .edit-btn { border: 1.5px solid var(--y-frame); background: linear-gradient(180deg, var(--y-white), var(--y-a2)); color: var(--ink); text-shadow: none; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 30%, transparent); }
+html.skin-y2k .edit-btn { top: 29px; right: 6px; width: 19px; height: 19px; border-radius: 5px; z-index: 3; }
+html.skin-y2k .edit-btn svg { width: 11px; height: 11px; }
+html.skin-y2k.nobar .edit-btn { top: 31px; }
+html.skin-y2k .btn, html.skin-y2k .icon-btn, html.skin-y2k .edit-btn { border-radius: 7px; }
+html.skin-y2k .fill, html.skin-y2k .bar i, html.skin-y2k .goal i { background: repeating-linear-gradient(-45deg, var(--accent) 0 5px, color-mix(in srgb, var(--accent) 60%, #fff) 5px 10px) !important; }
+html.skin-y2k .paper { background-color: var(--y-white) !important; border: 1.5px solid var(--y-frame) !important; border-radius: 6px !important; }
+html.skin-y2k .editor { background: var(--y-bg); border: 2px solid var(--y-frame); }
+html.skin-y2k .editor textarea { background: var(--y-white); border: 1.5px solid var(--y-frame); border-radius: 6px; }
+html.skin-y2k .scroll::-webkit-scrollbar { width: 11px; }
+html.skin-y2k .scroll::-webkit-scrollbar-track { background: var(--accent-faint); }
+html.skin-y2k .scroll::-webkit-scrollbar-thumb { background: var(--y-a2); border: 2px solid var(--y-frame); border-radius: 6px; }
+html.skin-y2k input[type=checkbox] { accent-color: var(--accent); }
