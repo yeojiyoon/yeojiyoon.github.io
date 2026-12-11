@@ -106,6 +106,20 @@
   .dlg .in { padding: 10px 12px; display: flex; gap: 10px; line-height: 1.55; }
   .dlg .in .big { font-size: 24px; }
   .dlg .ok { display: flex; justify-content: center; padding: 0 0 10px; }
+  .ctx { position: absolute; z-index: 6; min-width: 168px; padding: 3px; background: var(--bg); border: 2px solid var(--frame); border-radius: 7px; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 40%, transparent); }
+  .ctx div { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 7px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+  .ctx div i { font-style: normal; width: 16px; text-align: center; }
+  .ctx div kbd { margin-left: auto; font: inherit; font-size: 10px; color: var(--muted); padding-left: 14px; }
+  .ctx div:hover { background: var(--a); color: #fff; text-shadow: 0 1px 0 var(--deep); }
+  .ctx div:hover kbd { color: #fff; }
+  .ctx div.off { opacity: .4; pointer-events: none; }
+  .ctx hr { border: 0; border-top: 1px dotted color-mix(in srgb, var(--frame) 45%, transparent); margin: 3px 4px; }
+  .dlg .in input.inp { width: 100%; height: 26px; margin-top: 6px; border: 1.5px solid var(--frame); border-radius: 5px; padding: 0 7px; background: #fff; outline: none; }
+  .dlg .ok { gap: 8px; }
+  .dlg .box.wide { width: min(360px, 94%); }
+  .props { margin-top: 6px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; max-height: 190px; overflow: auto; font-size: 11.5px; }
+  .props b { font-weight: normal; color: var(--muted); white-space: nowrap; }
+  .props span { word-break: break-all; }
   .loading { position: absolute; inset: 0; display: grid; place-items: center; z-index: 4; pointer-events: none; }
   .loading .box { background: var(--face); border: 2px solid var(--frame); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; align-items: center; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 45%, transparent); }
   .loading .bar { width: 130px; }
@@ -208,6 +222,27 @@
     return j;
   }
   const plain = (a) => (a || []).map((t) => t.plain_text).join('');
+  const fdate = (d) => { if (!d) return ''; const x = new Date(d.start || d); const o = { year: 'numeric', month: 'numeric', day: 'numeric' }; if ((d.start || d).length > 10) Object.assign(o, { hour: '2-digit', minute: '2-digit' }); return x.toLocaleString('ko-KR', o) + (d.end ? ' → ' + new Date(d.end).toLocaleDateString('ko-KR') : ''); };
+  function show(v) {
+    if (!v) return '';
+    switch (v.type) {
+      case 'rich_text': return plain(v.rich_text);
+      case 'number': return v.number == null ? '' : String(v.number);
+      case 'select': case 'status': return v[v.type] ? v[v.type].name : '';
+      case 'multi_select': return (v.multi_select || []).map((o) => o.name).join(', ');
+      case 'date': return fdate(v.date);
+      case 'checkbox': return v.checkbox ? '♥ 예' : '♡ 아니요';
+      case 'url': case 'email': case 'phone_number': return v[v.type] || '';
+      case 'people': return (v.people || []).map((u) => u.name || '사람').join(', ');
+      case 'created_time': case 'last_edited_time': return fdate(v[v.type]);
+      case 'relation': return (v.relation || []).length ? `🔗 ${v.relation.length}개 연결` : '';
+      case 'formula': { const f = v.formula || {}; return f.type === 'date' ? fdate(f.date) : f.type === 'boolean' ? (f.boolean ? '예' : '아니요') : f[f.type] == null ? '' : String(f[f.type]); }
+      case 'rollup': { const r = v.rollup || {}; return r.type === 'number' ? (r.number == null ? '' : String(r.number)) : r.type === 'date' ? fdate(r.date) : r.type === 'array' ? `${(r.array || []).length}개` : ''; }
+      case 'unique_id': return v.unique_id ? `${v.unique_id.prefix ? v.unique_id.prefix + '-' : ''}${v.unique_id.number}` : '';
+      case 'files': return (v.files || []).length ? `📎 ${v.files.length}개` : '';
+      default: return '';
+    }
+  }
   async function load() {
     let dsId = DB, dbTitle = '';
     try { const d = await api('GET', '/v1/databases/' + DB); dbTitle = plain(d.title); dsId = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || DB; }
@@ -231,19 +266,21 @@
         if (pg.object !== 'page' || pg.in_trash || pg.archived) continue;
         const pp = pg.properties || {};
         const tk = Object.keys(pp).find((k) => pp[k].type === 'title');
+        const pv = {}; for (const k in pp) { if (k === tk) continue; const v = show(pp[k]); if (v !== '') pv[k] = v; }
         let cats = [];
         if (cat && pp[cat.name]) { const v = pp[cat.name]; cats = v.type === 'multi_select' ? (v.multi_select || []).map((o) => o.name) : v[v.type] ? [v[v.type].name] : []; }
         const ck = {}; checks.forEach((c) => { ck[c] = !!(pp[c] && pp[c].checkbox); });
-        items.push({ id: pg.id, title: tk ? plain(pp[tk].title) : '', icon: pg.icon && pg.icon.type === 'emoji' ? pg.icon.emoji : '', url: pg.url, cats, ck });
+        items.push({ id: pg.id, title: tk ? plain(pp[tk].title) : '', icon: pg.icon && pg.icon.type === 'emoji' ? pg.icon.emoji : '', url: pg.url, cats, ck, pv, ct: pg.created_time, et: pg.last_edited_time });
       }
       if (!r.has_more) break; cursor = r.next_cursor;
     }
-    return { title: P('title') || dbTitle || plain(ds.title) || 'my_files', cat, checks, items, at: Date.now() };
+    const tkey = Object.keys(props).find((k) => props[k].type === 'title') || '이름';
+    return { title: P('title') || dbTitle || plain(ds.title) || 'my_files', cat, checks, items, at: Date.now(), ds: dsId, tkey };
   }
   function demo() {
     const opts = [['정보이론', 'pink'], ['선형대수', 'purple'], ['확률통계', 'blue'], ['PyTorch', 'orange']];
     const raw = [['엔트로피와 상호정보량', 0, '📡', 1, 1], ['KL Divergence 유도', 0, '', 1, 0], ['정보 병목 (IB)', 0, '🧪', 0, 0], ['고유값 분해', 1, '', 1, 1], ['SVD 직관', 1, '✨', 1, 0], ['공분산 행렬', 2, '', 1, 1], ['집중 부등식', 2, '📐', 0, 0], ['최대우도추정', 2, '', 0, 0], ['Tensor 기초', 3, '🔥', 1, 1], ['autograd 이해하기', 3, '', 1, 0], ['학습 루프 만들기', 3, '', 0, 0], ['읽을거리 모음', -1, '📎', 0, 0]];
-    return { title: P('title') || '📚 study_files (미리보기)', cat: { name: '과목', type: 'select', options: opts.map(([n, c]) => ({ name: n, color: c })) }, checks: ['정리 완료', '복습 완료'], items: raw.map(([t, c, e, a, b], i) => ({ id: 'demo' + i, title: t, icon: e, url: '', cats: c < 0 ? [] : [opts[c][0]], ck: { '정리 완료': !!a, '복습 완료': !!b } })), at: Date.now(), demo: 1 };
+    return { title: P('title') || '📚 study_files (미리보기)', cat: { name: '과목', type: 'select', options: opts.map(([n, c]) => ({ name: n, color: c })) }, checks: ['정리 완료', '복습 완료'], items: raw.map(([t, c, e, a, b], i) => ({ id: 'demo' + i, title: t, icon: e, url: '', cats: c < 0 ? [] : [opts[c][0]], ck: { '정리 완료': !!a, '복습 완료': !!b }, pv: { '과목': c < 0 ? '' : opts[c][0], '메모': '미리보기 파일이에요' }, ct: new Date(Date.now() - (12 - i) * 864e5).toISOString(), et: new Date().toISOString() })), at: Date.now(), demo: 1, tkey: '이름' };
   }
 
   // ---------- derived ----------
@@ -310,7 +347,7 @@
   function setStatus(n, list) {
     $('stN').textContent = n;
     const it = S.items.find((x) => x.id === sel);
-    $('stSel').innerHTML = it ? `▸ ${esc(it.title)} ${it.url ? `· <a href="${esc(it.url)}" target="_blank" rel="noopener">노션에서 열기 ↗</a>` : ''}` : S.demo ? '✧ 미리보기 데이터예요 · 설정 페이지에서 내 DB를 연결해요' : `✧ ${new Date(S.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 업데이트`;
+    $('stSel').innerHTML = it ? `▸ ${esc(it.title)} ${it.url ? `· <a href="#" data-open="1">노션에서 열기 ↗</a>` : ''}` : S.demo ? '✧ 미리보기 데이터예요 · 설정 페이지에서 내 DB를 연결해요' : `✧ ${new Date(S.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 업데이트`;
     const c = mainCk();
     $('stBar').style.display = $('stPct').style.display = c ? '' : 'none';
     if (c) { const d = list.filter((i) => i.ck[c]).length, p = list.length ? Math.round((d / list.length) * 100) : 0; $('stBarI').style.width = p + '%'; $('stPct').textContent = `♥ ${p}%`; $('stBar').title = `${c} ${d}/${list.length}`; }
@@ -319,6 +356,110 @@
     const m = $('main'); if (m.querySelector('.spark')) return;
     [['✧', '8%', '84%'], ['✦', '90%', '78%'], ['⋆', '70%', '92%']].forEach(([s, l, t]) => { const e = document.createElement('span'); e.className = 'spark'; e.textContent = s; e.style.left = l; e.style.top = t; m.appendChild(e); });
   }
+  function ask({ title, msg, icon = '💾', input, okText = '확인', cancelText = '취소', wide }) {
+    return new Promise((res) => {
+      const d = document.createElement('div'); d.className = 'dlg';
+      d.innerHTML = `<div class="box ${wide ? 'wide' : ''}"><div class="tb"><span class="ttl">${esc(title)}</span><button class="wb x" data-a="no">♥</button></div><div class="in"><span class="big">${icon}</span><div style="flex:1;min-width:0">${msg}${input != null ? '<input class="inp">' : ''}</div></div><div class="ok"><button class="btn" data-a="yes">${okText}</button>${cancelText ? `<button class="btn" data-a="no">${cancelText}</button>` : ''}</div></div>`;
+      const inp = d.querySelector('input.inp'); if (inp) { inp.value = input; setTimeout(() => { inp.focus(); inp.select(); }, 30); inp.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); }; }
+      const done = (ok) => { d.remove(); res(ok ? (inp ? inp.value.trim() : true) : null); };
+      d.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) done(b.dataset.a === 'yes'); });
+      $('win').appendChild(d);
+    });
+  }
+  const OPEN = P('open', 'app');
+  function openPage(it, how = OPEN) {
+    if (!it.url) { dialog('미리보기', '내 DB를 연결하면 누른 파일의 노션 페이지가 열려요 ✧', '📄'); return; }
+    if (how === 'web') { window.open(it.url, '_blank', 'noopener'); return; }
+    // 노션 앱 링크: 앱이 있으면 앱 안에서 열려요
+    const a = document.createElement('a'); a.href = it.url.replace(/^https?:\/\//, 'notion://'); a.target = '_top'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  const canEdit = () => EDIT || S.demo;
+  const needEdit = () => dialog('수정할 수 없어요', '설치 마법사에서 <b>위젯에서 수정하기</b>를 켜고 링크를 다시 만들어 주세요.<br><span style="font-size:11px">(통합에 콘텐츠 업데이트 · 삽입 권한도 필요해요)</span>', '🔒');
+  async function renameItem(it) {
+    if (!canEdit()) return needEdit();
+    const nm = await ask({ title: '이름 바꾸기', msg: '새 이름을 입력하세요.', icon: '✏️', input: it.title }); if (!nm || nm === it.title) return;
+    const old = it.title; it.title = nm; render();
+    if (S.demo) { store.set('demoItems', S.items); return; }
+    try { await api('PATCH', '/v1/pages/' + it.id, { properties: { [S.tkey]: { title: [{ text: { content: nm } }] } } }); store.set('cache', S); }
+    catch (e) { it.title = old; render(); dialog('이름 바꾸기 실패', errMsg(e)); }
+  }
+  async function deleteItem(it) {
+    if (!canEdit()) return needEdit();
+    const ok = await ask({ title: '파일 삭제', msg: `<b>${esc(it.title || '제목 없음')}</b>을(를)<br>정말 삭제하시겠습니까?<br><span style="font-size:11px;color:var(--muted)">노션 휴지통으로 이동해요. 30일 안에 복원할 수 있어요.</span>`, icon: '🗑️', okText: '예', cancelText: '아니요' }); if (!ok) return;
+    const idx = S.items.indexOf(it); S.items.splice(idx, 1); sel = null; render();
+    if (S.demo) { store.set('demoItems', S.items); return; }
+    try { await api('PATCH', '/v1/pages/' + it.id, { in_trash: true }); store.set('cache', S); }
+    catch (e) { S.items.splice(idx, 0, it); render(); dialog('삭제 실패', errMsg(e)); }
+  }
+  async function newItem(cat) {
+    if (!canEdit()) return needEdit();
+    const where = cat && cat !== ALL && cat !== NONE ? cat : '';
+    const nm = await ask({ title: '새 파일', msg: where ? `📁 <b>${esc(where)}</b> 폴더에 새 파일을 만들어요.` : '새 파일 이름을 입력하세요.', icon: '📄', input: '새 파일' }); if (!nm) return;
+    const it = { id: 'new' + Date.now(), title: nm, icon: '', url: '', cats: where ? [where] : [], ck: Object.fromEntries(S.checks.map((c) => [c, false])), pv: {}, ct: new Date().toISOString(), et: new Date().toISOString() };
+    S.items.push(it); sel = it.id; render();
+    if (S.demo) { store.set('demoItems', S.items); return; }
+    const props = { [S.tkey]: { title: [{ text: { content: nm } }] } };
+    if (where && S.cat) props[S.cat.name] = S.cat.type === 'multi_select' ? { multi_select: [{ name: where }] } : { [S.cat.type]: { name: where } };
+    try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: S.ds }, properties: props }); it.id = pg.id; it.url = pg.url; sel = pg.id; render(); store.set('cache', S); }
+    catch (e) { S.items.splice(S.items.indexOf(it), 1); render(); dialog('새 파일 실패', errMsg(e)); }
+  }
+  function propsOf(it) {
+    const rows = [['📄 이름', it.title || '제목 없음']];
+    if (S.cat) rows.push(['📁 ' + S.cat.name, it.cats.join(', ') || '분류 없음']);
+    S.checks.forEach((c) => rows.push(['♥ ' + c, it.ck[c] ? '♥ 완료' : '♡ 아직']));
+    Object.entries(it.pv || {}).forEach(([k, v]) => { if ((!S.cat || k !== S.cat.name) && !S.checks.includes(k)) rows.push([k, v]); });
+    if (it.ct) rows.push(['🕒 만든 날', new Date(it.ct).toLocaleString('ko-KR')]);
+    if (it.et) rows.push(['✏️ 수정한 날', new Date(it.et).toLocaleString('ko-KR')]);
+    ask({ title: `${it.title || '파일'} 속성`, icon: it.icon || '📄', wide: 1, okText: '노션에서 열기', cancelText: '닫기',
+      msg: `<div class="props">${rows.map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}</div>` }).then((ok) => { if (ok) openPage(it); });
+  }
+  function folderProps(f) {
+    const d = mainCk() ? f.items.filter((i) => i.ck[mainCk()]).length : null;
+    ask({ title: `${f.name} 속성`, icon: '📁', okText: '확인', cancelText: '', msg: `<div class="props"><b>📁 이름</b><span>${esc(f.name)}</span><b>📄 파일</b><span>${f.items.length}개</span>${d != null ? `<b>♥ ${esc(mainCk())}</b><span>${d} / ${f.items.length}</span>` : ''}<b>🗂 속성</b><span>${esc(S.cat.name)}</span></div>` });
+  }
+  function menu(x, y, items) {
+    closeMenu();
+    const m = document.createElement('div'); m.className = 'ctx';
+    m.innerHTML = items.map((it) => (it === '-' ? '<hr>' : `<div class="${it.off ? 'off' : ''}"><i>${it.i || ''}</i>${it.t}${it.k ? `<kbd>${it.k}</kbd>` : ''}</div>`)).join('');
+    const fns = items.filter((it) => it !== '-');
+    m.querySelectorAll('div').forEach((el, i) => (el.onclick = (e) => { e.stopPropagation(); closeMenu(); fns[i].f(); }));
+    $('win').appendChild(m);
+    const W = $('win').getBoundingClientRect(), r = m.getBoundingClientRect();
+    m.style.left = Math.max(2, Math.min(x - W.left, W.width - r.width - 4)) + 'px';
+    m.style.top = Math.max(2, Math.min(y - W.top, W.height - r.height - 4)) + 'px';
+  }
+  const closeMenu = () => document.querySelectorAll('.ctx').forEach((m) => m.remove());
+  function ctxAt(target, x, y) {
+    const fileEl = target.closest('#main [data-id]'), folEl = target.closest('#main .it[data-go], .tree [data-go]');
+    const ro = !canEdit();
+    if (fileEl) {
+      const it = S.items.find((i) => i.id === fileEl.dataset.id); if (!it) return;
+      sel = it.id; render();
+      menu(x, y, [{ i: '📂', t: '<b>노션 앱에서 열기</b>', f: () => openPage(it, 'app') }, { i: '🌐', t: '브라우저에서 열기', f: () => openPage(it, 'web') }, '-',
+        { i: '✏️', t: '이름 바꾸기', k: 'F2', off: ro, f: () => renameItem(it) }, { i: '🗑️', t: '삭제', k: 'Del', off: ro, f: () => deleteItem(it) }, '-',
+        { i: '📄', t: '새 파일', off: ro, f: () => newItem(path) }, { i: 'ℹ️', t: '속성', f: () => propsOf(it) }]);
+    } else if (folEl && folEl.dataset.go !== 'root' && folEl.dataset.go !== ALL) {
+      const f = folders().find((x) => x.key === folEl.dataset.go); if (!f) return;
+      menu(x, y, [{ i: '📂', t: '<b>열기</b>', f: () => go(f.key) }, { i: '📄', t: '이 폴더에 새 파일', off: ro || f.key === NONE, f: () => newItem(f.key) }, '-', { i: 'ℹ️', t: '속성', f: () => folderProps(f) }]);
+    } else {
+      menu(x, y, [{ i: '📄', t: '새 파일', off: ro, f: () => newItem(path) }, '-', { i: '↻', t: '새로고침', f: () => refresh(true) }, { i: view === 'icon' ? '☰' : '▦', t: view === 'icon' ? '자세히 보기' : '큰 아이콘 보기', f: () => $('viewbtn').click() }]);
+    }
+  }
+  document.addEventListener('contextmenu', (e) => { if (!e.target.closest('#main, #side')) return; e.preventDefault(); ctxAt(e.target, e.clientX, e.clientY); });
+  // 태블릿 · 폰: 길게 누르면 메뉴
+  let lp = null, lpFired = false;
+  document.addEventListener('touchstart', (e) => { if (!e.target.closest('#main, #side') || e.touches.length > 1) return; const t = e.touches[0]; lpFired = false; lp = setTimeout(() => { lpFired = true; ctxAt(e.target, t.clientX, t.clientY); if (navigator.vibrate) navigator.vibrate(15); }, 520); }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach((ev) => document.addEventListener(ev, () => clearTimeout(lp), { passive: true }));
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input')) return;
+    const it = S.items.find((i) => i.id === sel);
+    if (e.key === 'Escape') closeMenu();
+    if (!it) return;
+    if (e.key === 'F2') { e.preventDefault(); renameItem(it); }
+    if (e.key === 'Delete') { e.preventDefault(); deleteItem(it); }
+    if (e.key === 'Enter') openPage(it);
+  });
   function dialog(title, msg, icon = '⚠️') {
     const d = document.createElement('div'); d.className = 'dlg';
     d.innerHTML = `<div class="box"><div class="tb"><span class="ttl">${esc(title)}</span><button class="wb x">♥</button></div><div class="in"><span class="big">${icon}</span><div>${msg}</div></div><div class="ok"><button class="btn">확인</button></div></div>`;
@@ -353,16 +494,20 @@
     catch (e) { it.ck[c] = !v; render(); dialog('저장 실패', errMsg(e)); }
   }
   document.addEventListener('click', (e) => {
+    if (e.target.closest('.ctx')) return;
+    if (e.target.closest('[data-open]')) { e.preventDefault(); const x = S.items.find((i) => i.id === sel); if (x) openPage(x); return; }
+    closeMenu();
+    if (lpFired) { lpFired = false; e.preventDefault(); return; }
     const ck = e.target.closest('.ck.ed'); if (ck) { e.stopPropagation(); toggle(ck.dataset.id, ck.dataset.ck, ck); return; }
     const g = e.target.closest('[data-go]'); if (g) { const k = g.dataset.go; q = ''; $('q').value = ''; go(k === 'root' ? (S.cat ? null : ALL) : k); return; }
     const it = e.target.closest('[data-id]');
-    if (it && e.target.closest('#main')) { sel = it.dataset.id; render(); const x = S.items.find((i) => i.id === sel); if (x && x.url) window.open(x.url, '_blank', 'noopener'); else if (S.demo) dialog('미리보기', '내 DB를 연결하면 누른 파일의 노션 페이지가 새 탭으로 열려요 ✧', '📄'); return; }
+    if (it && e.target.closest('#main')) { sel = it.dataset.id; render(); const x = S.items.find((i) => i.id === sel); if (x) openPage(x); return; }
     const m = e.target.closest('.menu span');
     if (m) {
       const k = m.dataset.m;
       if (k === 'view') { $('viewbtn').click(); }
       else if (k === 'file') refresh(true);
-      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누르면 노션 페이지가 새 탭으로 열려요.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
+      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누르면 노션 페이지가 열려요.<br>🖱 오른쪽 클릭(태블릿은 길게 누르기)으로 이름 바꾸기 · 새 파일 · 삭제 · 속성.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
       else if (k === 'fav') { ckf = ckf === 'y' ? '' : 'y'; render(); }
       else if (k === 'edit') { $('q').focus(); }
     }

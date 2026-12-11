@@ -102,7 +102,7 @@
         <ol>
           <li><a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">notion.so/profile/integrations ↗</a> 에 들어가 <b>새 API 통합</b>을 눌러요.</li>
           <li>이름은 아무거나 (예: <i>폴더 위젯</i>), 워크스페이스를 고르고 저장해요.</li>
-          <li><b>기능</b>에서 <b>콘텐츠 읽기</b>를 켜요. 위젯에서 체크박스를 바꾸고 싶다면 <b>콘텐츠 업데이트</b>도 켜요.</li>
+          <li><b>기능</b>에서 <b>콘텐츠 읽기</b>를 켜요. 위젯에서 체크 · 이름 바꾸기 · 새 파일 · 삭제까지 하려면 <b>콘텐츠 업데이트</b>와 <b>콘텐츠 삽입</b>도 켜요.</li>
           <li><b>내부 통합 시크릿</b>(<kbd>ntn_…</kbd>)을 복사해 두세요. 이게 API 키예요.</li>
         </ol>
       </div></div>
@@ -147,7 +147,7 @@
         <div class="props" id="props">
           <div class="field"><label>📁 폴더로 나눌 카테고리 <small>· 선택 · 상태 · 다중 선택 속성</small></label><select class="inp" id="cat"></select></div>
           <div class="field"><label>♥ 보여 줄 체크박스 <small>· 첫 번째가 진행률 · 필터 기준이에요</small></label><div class="chips" id="checks"></div></div>
-          <label class="toggle"><input type="checkbox" id="edit"> 위젯에서 체크박스를 눌러 바로 바꾸기 <small class="muted">(통합에 “콘텐츠 업데이트” 권한 필요)</small></label>
+          <label class="toggle"><input type="checkbox" id="edit"> 위젯에서 수정하기 <small class="muted">(체크 · 이름 바꾸기 · 새 파일 · 삭제 · 통합에 “콘텐츠 업데이트 · 삽입” 권한 필요)</small></label>
         </div>
       </div></div>
     </div></div>
@@ -166,6 +166,7 @@
           <div class="field"><label>🔤 글꼴</label><select class="inp" id="font"><option value="galmuri">갈무리11 (도트)</option><option value="neodgm">둥근모 (도트)</option><option value="galmurimono">갈무리 모노 (도트)</option><option value="pretendard">프리텐다드 (매끈)</option></select></div>
           <div class="field"><label>🪟 창 제목 <small>· 비우면 DB 이름</small></label><input class="inp" id="title" placeholder="my_files"></div>
           <div class="field"><label>👀 처음 보기</label><select class="inp" id="view"><option value="icon">▦ 큰 아이콘</option><option value="list">☰ 자세히 (목록)</option></select></div>
+          <div class="field"><label>📂 파일을 누르면</label><select class="inp" id="openMode"><option value="app">노션 앱 안에서 열기 (추천)</option><option value="web">브라우저 새 탭에서 열기</option></select></div>
           <div class="field"><label>📁 폴더 색</label><select class="inp" id="fold"><option value="notion">노션 옵션 색 따라가기</option><option value="theme">테마 색으로 통일</option></select></div>
         </div>
       </div></div>
@@ -222,7 +223,7 @@
   $('eye').onclick = () => { $('token').type = $('token').type === 'password' ? 'text' : 'password'; };
 
   // restore
-  ['proxy', 'db', 'font', 'title', 'view', 'fold'].forEach((k) => { if (saved[k] != null) $(k).value = saved[k]; });
+  ['proxy', 'db', 'font', 'title', 'view', 'fold', 'openMode'].forEach((k) => { if (saved[k] != null) $(k).value = saved[k]; });
   if (saved.col) saved.col.split(',').forEach((h, i) => { if ($('c' + (i + 1))) $('c' + (i + 1)).value = '#' + h; });
   $('edit').checked = !!saved.edit;
 
@@ -300,7 +301,7 @@
       update();
     }
   };
-  ['cat', 'font', 'title', 'view', 'fold', 'edit', 'putKey', 'proxy', 'db'].forEach((k) => $(k).addEventListener('change', update));
+  ['cat', 'font', 'title', 'view', 'fold', 'openMode', 'edit', 'putKey', 'proxy', 'db'].forEach((k) => $(k).addEventListener('change', update));
   $('checks').addEventListener('change', update);
   $('title').addEventListener('input', debounce(update, 400));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -323,6 +324,7 @@
     if ($('title').value.trim()) q.set('title', $('title').value.trim());
     q.set('view', $('view').value);
     if ($('fold').value !== 'notion') q.set('fold', $('fold').value);
+    if ($('openMode').value === 'web') q.set('open', 'web');
     let url = base + '?' + q.toString().replace(/%2C/g, ',');
     const tok = $('token').value.trim();
     if (live && tok && ($('putKey').checked || forPreview)) url += '#t=' + encodeURIComponent(tok);
@@ -338,7 +340,7 @@
     const pv = build(true);
     if (pv !== lastPv) { lastPv = pv; $('pv').src = pv; }
     $('out').value = schema ? build(false) : '(위에서 내 DB를 고르면 내 위젯 링크가 만들어져요. 지금은 미리보기용 링크예요)\n' + build(false);
-    const s = { theme, proxy: $('proxy').value, db: $('db').value, font: $('font').value, title: $('title').value, view: $('view').value, fold: $('fold').value, edit: $('edit').checked, cat: $('cat').value || saved.cat, checks: schema ? [...$('checks').querySelectorAll('input:checked')].map((i) => i.value).join(',') : saved.checks, col: ['c1', 'c2', 'c3', 'c4'].map((id) => $(id).value.slice(1)).join(',') };
+    const s = { theme, proxy: $('proxy').value, db: $('db').value, font: $('font').value, title: $('title').value, view: $('view').value, fold: $('fold').value, openMode: $('openMode').value, edit: $('edit').checked, cat: $('cat').value || saved.cat, checks: schema ? [...$('checks').querySelectorAll('input:checked')].map((i) => i.value).join(',') : saved.checks, col: ['c1', 'c2', 'c3', 'c4'].map((id) => $(id).value.slice(1)).join(',') };
     try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) {}
   }
   function copy(text, el) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => { el.textContent = '✧ 복사했어요!'; }).catch(() => { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); el.textContent = '✧ 복사했어요!'; }); setTimeout(() => (el.textContent = ''), 2200); }
