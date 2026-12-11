@@ -166,7 +166,7 @@
           <div class="field"><label>🔤 글꼴</label><select class="inp" id="font"><option value="galmuri">갈무리11 (도트)</option><option value="neodgm">둥근모 (도트)</option><option value="galmurimono">갈무리 모노 (도트)</option><option value="pretendard">프리텐다드 (매끈)</option></select></div>
           <div class="field"><label>🪟 창 제목 <small>· 비우면 DB 이름</small></label><input class="inp" id="title" placeholder="my_files"></div>
           <div class="field"><label>👀 처음 보기</label><select class="inp" id="view"><option value="icon">▦ 큰 아이콘</option><option value="list">☰ 자세히 (목록)</option></select></div>
-          <div class="field"><label>📂 파일을 누르면</label><select class="inp" id="openMode"><option value="peek">📝 위젯 안 미리보기 창 (추천)</option><option value="app">노션 앱으로 넘기기</option><option value="web">브라우저 새 탭에서 열기</option></select></div>
+          <div class="field"><label>📂 파일을 누르면</label><select class="inp" id="openMode"><option value="peek">📝 위젯 안 미리보기 창 (추천)</option><option value="web">🌐 노션 웹에서 열기 (새 탭)</option></select></div>
           <div class="field"><label>📁 폴더 색</label><select class="inp" id="fold"><option value="notion">노션 옵션 색 따라가기</option><option value="theme">테마 색으로 통일</option></select></div>
         </div>
       </div></div>
@@ -324,7 +324,7 @@
     if ($('title').value.trim()) q.set('title', $('title').value.trim());
     q.set('view', $('view').value);
     if ($('fold').value !== 'notion') q.set('fold', $('fold').value);
-    if ($('openMode').value !== 'peek') q.set('open', $('openMode').value);
+    if ($('openMode').value === 'web') q.set('open', 'web');
     let url = base + '?' + q.toString().replace(/%2C/g, ',');
     const tok = $('token').value.trim();
     if (live && tok && ($('putKey').checked || forPreview)) url += '&t=' + encodeURIComponent(tok);

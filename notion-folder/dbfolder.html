@@ -66,6 +66,10 @@
   .it .pic { width: 46px; height: 40px; position: relative; display: grid; place-items: center; }
   .it .pic svg { width: 46px; height: 40px; filter: drop-shadow(1px 1px 0 color-mix(in srgb, var(--frame) 35%, transparent)); }
   .it .pic .em { position: absolute; font-size: 15px; top: 13px; }
+  .lkb { position: absolute; right: -4px; top: -3px; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; text-decoration: none; background: #fff; border: 1.5px solid var(--frame); box-shadow: 1px 1px 0 color-mix(in srgb, var(--frame) 40%, transparent); }
+  .lkb.pdf { background: linear-gradient(180deg, color-mix(in srgb, var(--a) 45%, #fff), var(--a)); }
+  .lkb:hover { transform: scale(1.15); }
+  .ls .lkb { position: static; display: inline-grid; width: 22px; height: 18px; }
   .it .nm { width: 100%; line-height: 1.25; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .it.on .nm { color: var(--deep); }
   .it .cnt { font-size: 10px; color: var(--muted); }
@@ -129,6 +133,12 @@
   .peek .pbody { flex: 1; min-height: 0; overflow: auto; background: #fff; padding: 12px 16px 18px; line-height: 1.65; font-size: 12.5px; }
   html.dark .peek .pbody { background: color-mix(in srgb, var(--bg) 85%, #000); }
   .peek .pbody::-webkit-scrollbar { width: 12px; } .peek .pbody::-webkit-scrollbar-thumb { background: var(--a2); border: 2px solid var(--frame); border-radius: 6px; } .peek .pbody::-webkit-scrollbar-track { background: var(--soft); }
+  .plinks { flex: none; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; padding: 5px 7px; background: linear-gradient(180deg, var(--soft), var(--bg)); border-bottom: 1.5px solid color-mix(in srgb, var(--frame) 40%, transparent); }
+  .plinks:empty { display: none; }
+  .plinks b { font-weight: normal; font-size: 11px; color: var(--muted); }
+  .plinks a.btn { height: 24px; text-decoration: none; color: inherit; font-size: 11.5px; max-width: 100%; }
+  .plinks a.btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+  .plinks a.btn.pdf { background: linear-gradient(180deg, color-mix(in srgb, var(--a) 45%, #fff), var(--a)); color: #fff; text-shadow: 0 1px 0 var(--deep); }
   .pg-ic { font-size: 30px; line-height: 1; }
   .pg-t { font-size: 18px; margin: 4px 0 8px; color: var(--deep); word-break: break-all; }
   .pg-props { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 11.5px; padding: 6px 0 10px; margin-bottom: 8px; border-bottom: 1.5px dotted color-mix(in srgb, var(--frame) 40%, transparent); }
@@ -298,10 +308,11 @@
         const pp = pg.properties || {};
         const tk = Object.keys(pp).find((k) => pp[k].type === 'title');
         const pv = {}; for (const k in pp) { if (k === tk) continue; const v = show(pp[k]); if (v !== '') pv[k] = v; }
+        const lks = pageLinks(pp, []); const lk = lks[0] ? { u: lks[0].u, pdf: lks[0].pdf } : null;
         let cats = [];
         if (cat && pp[cat.name]) { const v = pp[cat.name]; cats = v.type === 'multi_select' ? (v.multi_select || []).map((o) => o.name) : v[v.type] ? [v[v.type].name] : []; }
         const ck = {}; checks.forEach((c) => { ck[c] = !!(pp[c] && pp[c].checkbox); });
-        items.push({ id: pg.id, title: tk ? plain(pp[tk].title) : '', icon: pg.icon && pg.icon.type === 'emoji' ? pg.icon.emoji : '', url: pg.url, cats, ck, pv, ct: pg.created_time, et: pg.last_edited_time });
+        items.push({ id: pg.id, title: tk ? plain(pp[tk].title) : '', icon: pg.icon && pg.icon.type === 'emoji' ? pg.icon.emoji : '', url: pg.url, cats, ck, pv, lk, ct: pg.created_time, et: pg.last_edited_time });
       }
       if (!r.has_more) break; cursor = r.next_cursor;
     }
@@ -311,7 +322,7 @@
   function demo() {
     const opts = [['정보이론', 'pink'], ['선형대수', 'purple'], ['확률통계', 'blue'], ['PyTorch', 'orange']];
     const raw = [['엔트로피와 상호정보량', 0, '📡', 1, 1], ['KL Divergence 유도', 0, '', 1, 0], ['정보 병목 (IB)', 0, '🧪', 0, 0], ['고유값 분해', 1, '', 1, 1], ['SVD 직관', 1, '✨', 1, 0], ['공분산 행렬', 2, '', 1, 1], ['집중 부등식', 2, '📐', 0, 0], ['최대우도추정', 2, '', 0, 0], ['Tensor 기초', 3, '🔥', 1, 1], ['autograd 이해하기', 3, '', 1, 0], ['학습 루프 만들기', 3, '', 0, 0], ['읽을거리 모음', -1, '📎', 0, 0]];
-    return { title: P('title') || '📚 study_files (미리보기)', cat: { name: '과목', type: 'select', options: opts.map(([n, c]) => ({ name: n, color: c })) }, checks: ['정리 완료', '복습 완료'], items: raw.map(([t, c, e, a, b], i) => ({ id: 'demo' + i, title: t, icon: e, url: '', cats: c < 0 ? [] : [opts[c][0]], ck: { '정리 완료': !!a, '복습 완료': !!b }, pv: { '과목': c < 0 ? '' : opts[c][0], '메모': '미리보기 파일이에요' }, ct: new Date(Date.now() - (12 - i) * 864e5).toISOString(), et: new Date().toISOString() })), at: Date.now(), demo: 1, tkey: '이름' };
+    return { title: P('title') || '📚 study_files (미리보기)', cat: { name: '과목', type: 'select', options: opts.map(([n, c]) => ({ name: n, color: c })) }, checks: ['정리 완료', '복습 완료'], items: raw.map(([t, c, e, a, b], i) => ({ id: 'demo' + i, title: t, icon: e, url: '', cats: c < 0 ? [] : [opts[c][0]], ck: { '정리 완료': !!a, '복습 완료': !!b }, pv: { '과목': c < 0 ? '' : opts[c][0], '메모': '미리보기 파일이에요' }, lk: i % 3 === 0 ? { u: 'https://arxiv.org/pdf/2103.00020', pdf: true } : i % 3 === 1 ? { u: 'https://github.com/openai/CLIP', pdf: false } : null, ct: new Date(Date.now() - (12 - i) * 864e5).toISOString(), et: new Date().toISOString() })), at: Date.now(), demo: 1, tkey: '이름' };
   }
 
   // ---------- derived ----------
@@ -366,19 +377,21 @@
     } else {
       const list = visibleItems();
       const showCat = S.cat && (path === ALL || path == null || q);
+      const hasLk = list.some((x) => x.lk);
       if (!list.length) html = `<div class="empty">🔍 찾는 파일이 없어요<br><span style="font-size:11px">검색어나 체크 필터를 바꿔 보세요</span></div>`;
-      else if (view === 'icon') html = `<div class="grid">${list.map((it) => `<div class="it ${sel === it.id ? 'on' : ''}" data-id="${it.id}" title="${esc(it.title)}"><div class="pic">${file()}${it.icon ? `<span class="em">${esc(it.icon)}</span>` : ''}</div><div class="nm">${esc(it.title || '제목 없음')}</div>${S.checks.length ? `<div class="cks">${S.checks.map((c) => ckBox(it, c)).join('')}</div>` : ''}</div>`).join('')}</div>`;
-      else html = `<table class="ls"><thead><tr><th>이름</th>${showCat ? `<th>${esc(S.cat.name)}</th>` : ''}${S.checks.map((c) => `<th class="c">${esc(c)}</th>`).join('')}</tr></thead><tbody>${list.map((it) => `<tr class="${sel === it.id ? 'on' : ''}" data-id="${it.id}"><td><span class="ni">${it.icon ? `<span>${esc(it.icon)}</span>` : file()}<span>${esc(it.title || '제목 없음')}</span></span></td>${showCat ? `<td>${it.cats.map((c) => `<span class="tag">${esc(c)}</span>`).join(' ')}</td>` : ''}${S.checks.map((c) => `<td class="c">${ckBox(it, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      else if (view === 'icon') html = `<div class="grid">${list.map((it) => `<div class="it ${sel === it.id ? 'on' : ''}" data-id="${it.id}" title="${esc(it.title)}"><div class="pic">${file()}${it.icon ? `<span class="em">${esc(it.icon)}</span>` : ''}${lkb(it)}</div><div class="nm">${esc(it.title || '제목 없음')}</div>${S.checks.length ? `<div class="cks">${S.checks.map((c) => ckBox(it, c)).join('')}</div>` : ''}</div>`).join('')}</div>`;
+      else html = `<table class="ls"><thead><tr><th>이름</th>${showCat ? `<th>${esc(S.cat.name)}</th>` : ''}${S.checks.map((c) => `<th class="c">${esc(c)}</th>`).join('')}${hasLk ? '<th class="c">링크</th>' : ''}</tr></thead><tbody>${list.map((it) => `<tr class="${sel === it.id ? 'on' : ''}" data-id="${it.id}"><td><span class="ni">${it.icon ? `<span>${esc(it.icon)}</span>` : file()}<span>${esc(it.title || '제목 없음')}</span></span></td>${showCat ? `<td>${it.cats.map((c) => `<span class="tag">${esc(c)}</span>`).join(' ')}</td>` : ''}${S.checks.map((c) => `<td class="c">${ckBox(it, c)}</td>`).join('')}${hasLk ? `<td class="c">${lkb(it)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
       setStatus(list.length + '개 개체', list);
     }
     $('main').innerHTML = html;
     sparkles();
   }
+  const lkb = (it) => (it.lk ? `<a class="lkb ${it.lk.pdf ? 'pdf' : ''}" href="${esc(it.lk.u)}" target="_blank" rel="noopener" title="${it.lk.pdf ? 'PDF 열기' : '링크 열기'}">${it.lk.pdf ? '📕' : '🔗'}</a>` : '');
   const ckBox = (it, c) => `<span class="ck ${it.ck[c] ? 'y' : ''} ${EDIT || S.demo ? 'ed' : ''}" data-ck="${esc(c)}" data-id="${it.id}" title="${esc(c)}${it.ck[c] ? ' ♥' : ''}"></span>`;
   function setStatus(n, list) {
     $('stN').textContent = n;
     const it = S.items.find((x) => x.id === sel);
-    $('stSel').innerHTML = it ? `▸ ${esc(it.title)} ${it.url ? `· <a href="#" data-open="1">노션에서 열기 ↗</a>` : ''}` : S.demo ? '✧ 미리보기 데이터예요 · 설정 페이지에서 내 DB를 연결해요' : `✧ ${new Date(S.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 업데이트`;
+    $('stSel').innerHTML = it ? `▸ ${esc(it.title)} ${it.url ? `· <a href="#" data-open="1">📝 미리보기</a>` : ''}` : S.demo ? '✧ 미리보기 데이터예요 · 설정 페이지에서 내 DB를 연결해요' : `✧ ${new Date(S.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 업데이트`;
     const c = mainCk();
     $('stBar').style.display = $('stPct').style.display = c ? '' : 'none';
     if (c) { const d = list.filter((i) => i.ck[c]).length, p = list.length ? Math.round((d / list.length) * 100) : 0; $('stBarI').style.width = p + '%'; $('stPct').textContent = `♥ ${p}%`; $('stBar').title = `${c} ${d}/${list.length}`; }
@@ -397,7 +410,7 @@
       $('win').appendChild(d);
     });
   }
-  const OPEN = P('open', 'peek');
+  const OPEN = P('open') === 'web' ? 'web' : 'peek';
   // ---------- 미리보기 창: 페이지 내용을 API로 불러와 위젯 안에 띄워요 ----------
   const NC = { gray: '#9b9a97', brown: '#a87b5e', orange: '#e0883d', yellow: '#cf9f2f', green: '#4d9f6e', blue: '#3e85c9', purple: '#9065c4', pink: '#d4508d', red: '#d9534f' };
   function rt(a) {
@@ -452,18 +465,42 @@
       case 'column_list': return `<div class="cols">${(b._kids || []).map((c) => `<div>${c._kids ? blocks(c._kids) : ''}</div>`).join('')}</div>`;
       case 'column': return k;
       case 'table': return `<div class="sub">📊 표 · 노션에서 볼 수 있어요</div>`;
-      case 'file': case 'pdf': case 'video': case 'audio': return `<div class="sub">📎 ${esc(b.type)}</div>`;
+      case 'file': case 'pdf': case 'video': case 'audio': { const u = v.type === 'external' ? v.external && v.external.url : v.file && v.file.url; const nm = (v.name || (v.caption && v.caption.length ? (v.caption || []).map((t) => t.plain_text).join('') : '')) || (b.type === 'pdf' ? 'PDF' : '파일'); return u ? `<p><a class="sub" href="${esc(u)}" target="_blank" rel="noopener">${b.type === 'pdf' ? '📕' : '📎'} ${esc(nm)}</a></p>` : ''; }
       case 'synced_block': return k;
       default: return '';
     }
   }
   const DEMO_BODY = (it) => `<h2>✧ ${esc(it.title)}</h2><p>여기는 <b>미리보기 창</b>이에요. 내 DB를 연결하면 누른 페이지의 내용이 이 창에 그대로 떠요.</p><div class="co"><span>💡</span><div>제목 · 목록 · 할 일 · 콜아웃 · 인용 · 코드 · 이미지 · 토글을 보여 줘요.</div></div><ul><li>정의를 내 말로 쓰기</li><li>수식 한 줄 유도하기</li></ul><div class="td y"><span class="ck y"></span><span>개념 정리</span></div><div class="td"><span class="ck"></span><span>복습하기</span></div><blockquote>천천히, 꾸준히 ✧</blockquote>`;
+  function linkLabel(u, name) {
+    let host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return null; }
+    const pdf = /\.pdf($|[?#])/i.test(u) || /arxiv\.org\/pdf|openreview\.net\/pdf|\/pdf\//i.test(u);
+    const ic = pdf ? '📕' : /arxiv\.org/.test(host) ? '📄' : /github\.com/.test(host) ? '🐙' : /openreview|acm\.org|ieee|springer|sciencedirect|aclanthology|cvf\.com|neurips|mlr\.press/.test(host) ? '📑' : /youtu/.test(host) ? '🎬' : '🔗';
+    return { u, pdf, html: `${ic} <span>${esc(name ? `${name} · ${pdf ? 'PDF' : host}` : pdf ? `PDF · ${host}` : host)}</span>` };
+  }
+  function pageLinks(props, blocksList) {
+    const out = [], seen = new Set();
+    const add = (u, name) => { if (!u || seen.has(u.split('#')[0])) return; const l = linkLabel(u, name); if (l) { seen.add(u.split('#')[0]); out.push(l); } };
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v.type === 'url') add(v.url, k);
+      if (v.type === 'files') (v.files || []).forEach((f) => add(f.type === 'external' ? f.external.url : f.file && f.file.url, k));
+      if (v.type === 'rich_text') (v.rich_text || []).forEach((t) => add(t.href, k));
+      if (v.type === 'formula' && v.formula && v.formula.type === 'string' && /^https?:\/\//.test(v.formula.string || '')) add(v.formula.string, k);
+    }
+    for (const b of (blocksList || []).slice(0, 40)) {
+      const v = b[b.type] || {};
+      if (['bookmark', 'embed', 'link_preview'].includes(b.type)) add(v.url);
+      if (['pdf', 'file'].includes(b.type)) add(v.type === 'external' ? v.external && v.external.url : v.file && v.file.url, b.type === 'pdf' ? 'PDF' : '');
+      (v.rich_text || []).forEach((t) => add(t.href));
+    }
+    out.sort((a, b) => b.pdf - a.pdf);
+    return out.slice(0, 8);
+  }
   async function peek(it) {
     closeMenu(); document.querySelectorAll('.peek').forEach((x) => x.remove());
     const w = document.createElement('div'); w.className = 'peek';
     w.innerHTML = `<div class="tb"><span class="ico">📝</span><span class="ttl"></span><button class="wb" data-pk="max" title="크게">□</button><button class="wb x" data-pk="close" title="닫기">♥</button></div>
-      <div class="pbar"><button class="btn" data-pk="app">📂 노션 앱에서 열기</button><button class="btn" data-pk="web">🌐 브라우저</button><button class="btn" data-pk="copy">🔗 링크 복사</button><button class="btn" data-pk="reload">↻</button></div>
-      <div class="pbody"></div>`;
+      <div class="pbar"><button class="btn" data-pk="web">🌐 노션 웹에서 열기</button><button class="btn" data-pk="copy">🔗 링크 복사</button><button class="btn" data-pk="reload">↻</button></div>
+      <div class="plinks"></div><div class="pbody"></div>`;
     w.querySelector('.ttl').textContent = `${it.title || '제목 없음'} - 메모장`;
     const head = () => {
       const rows = []; if (S.cat) rows.push(['📁 ' + S.cat.name, it.cats.join(', ') || '분류 없음']);
@@ -473,9 +510,14 @@
     };
     const body = w.querySelector('.pbody');
     const load = async () => {
-      if (S.demo || !it.url) { body.innerHTML = head() + DEMO_BODY(it); return; }
+      if (S.demo || !it.url) { w.querySelector('.plinks').innerHTML = '<b>바로가기</b><a class="btn pdf" href="https://arxiv.org/pdf/2103.00020" target="_blank" rel="noopener">📕 <span>PDF · arxiv.org</span></a><a class="btn" href="https://github.com/openai/CLIP" target="_blank" rel="noopener">🐙 <span>github.com</span></a>'; body.innerHTML = head() + DEMO_BODY(it); return; }
       body.innerHTML = head() + '<p class="muted">💾 페이지 불러오는 중…</p>';
-      try { const bl = await kids(it.id, 2, { n: 25 }); body.innerHTML = head() + (bl.length ? blocks(bl) : '<p class="muted">✧ 아직 비어 있는 페이지예요</p>'); }
+      try {
+        const [pg, bl] = await Promise.all([api('GET', '/v1/pages/' + it.id).catch(() => null), kids(it.id, 2, { n: 25 })]);
+        const ls = pageLinks(pg && pg.properties, bl);
+        w.querySelector('.plinks').innerHTML = ls.length ? '<b>바로가기</b>' + ls.map((l) => `<a class="btn ${l.pdf ? 'pdf' : ''}" href="${esc(l.u)}" target="_blank" rel="noopener">${l.html}</a>`).join('') : '';
+        body.innerHTML = head() + (bl.length ? blocks(bl) : '<p class="muted">✧ 아직 비어 있는 페이지예요</p>');
+      }
       catch (e) { body.innerHTML = head() + `<p class="muted">⚠️ 내용을 불러오지 못했어요. ${e.status === 404 ? '이 페이지에 통합이 연결돼 있는지 확인해 주세요.' : esc(e.message)}</p>`; }
     };
     w.addEventListener('click', async (e) => {
@@ -485,35 +527,14 @@
       const a = b.dataset.pk;
       if (a === 'close') w.remove();
       if (a === 'max') { const big = w.style.inset === '0px'; w.style.inset = big ? '' : '0px'; w.style.borderRadius = big ? '' : '0'; }
-      if (a === 'app') openPage(it, 'app'); if (a === 'web') openPage(it, 'web'); if (a === 'copy') copyLink(it); if (a === 'reload') load();
+      if (a === 'web') openPage(it, 'web'); if (a === 'copy') copyLink(it); if (a === 'reload') load();
     });
     $('win').appendChild(w); load();
   }
   function openPage(it, how = OPEN) {
-    if (how === 'peek') return peek(it);
-    if (!it.url) { dialog('미리보기', '내 DB를 연결하면 누른 파일의 노션 페이지가 열려요 ✧', '📄'); return; }
-    if (how === 'web') { window.open(it.url, '_blank', 'noopener'); return; }
-    // 노션 앱 링크(notion://)를 노션 앱에 넘겨요.
-    // · 폰 · 태블릿 노션 앱: 새 창을 열면 위젯 주소를 브라우저로 열어 버려서, 보이지 않는 작은 창으로 앱 링크만 넘겨요.
-    // · 컴퓨터: 노션 임베드는 바깥 화면 이동이 막혀 있어 새 창으로 넘겨요.
-    const appUrl = it.url.replace(/^https?:\/\//, 'notion://');
-    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-    if (mobile || how === 'frame') {
-      // 보이지 않는 작은 창에서 노션 주소로 이동 → 노션 앱이 가로채면 앱 안에서 열려요
-      const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;border:0;left:-9px;top:-9px';
-      f.src = it.url; document.body.appendChild(f); setTimeout(() => f.remove(), 5000);
-      // 1.5초 뒤에도 화면이 그대로면 앱이 막은 거예요 → 대안 안내
-      setTimeout(() => {
-        if (document.visibilityState !== 'visible') return;
-        ask({ title: '노션에서 열기', icon: '📂', okText: '🔗 링크 복사', cancelText: '닫기',
-          msg: `노션 앱이 위젯 안에서 페이지로 바로 넘어가는 걸 막고 있어요 ㅠ<br><span style="font-size:11px">링크를 복사해서 노션 검색창(🔍)에 붙여 넣으면 앱 안에서 바로 열려요.</span>` })
-          .then((ok) => { if (ok) copyLink(it); });
-      }, 1500);
-      return;
-    }
-    let w = null;
-    try { w = window.open(appUrl, '_blank'); } catch (e) {}
-    if (!w) { const a = document.createElement('a'); a.href = appUrl; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+    if (how !== 'web') return peek(it);
+    if (!it.url) { dialog('미리보기', '내 DB를 연결하면 노션 페이지가 열려요 ✧', '📄'); return; }
+    window.open(it.url, '_blank', 'noopener');
   }
   function copyLink(it) {
     if (!it.url) return;
@@ -582,7 +603,7 @@
     if (fileEl) {
       const it = S.items.find((i) => i.id === fileEl.dataset.id); if (!it) return;
       sel = it.id; render();
-      menu(x, y, [{ i: '📝', t: '<b>미리보기 창</b>', k: 'Enter', f: () => peek(it) }, { i: '📂', t: '노션 앱에서 열기', f: () => openPage(it, 'app') }, { i: '🌐', t: '브라우저에서 열기', f: () => openPage(it, 'web') }, { i: '🔗', t: '링크 복사', off: !it.url, f: () => copyLink(it) }, '-',
+      menu(x, y, [{ i: '📝', t: '<b>미리보기 창</b>', k: 'Enter', f: () => peek(it) }, { i: '🌐', t: '노션 웹에서 열기', off: !it.url, f: () => openPage(it, 'web') }, { i: '🔗', t: '링크 복사', off: !it.url, f: () => copyLink(it) }, '-',
         { i: '✏️', t: '이름 바꾸기', k: 'F2', off: ro, f: () => renameItem(it) }, { i: '🗑️', t: '삭제', k: 'Del', off: ro, f: () => deleteItem(it) }, '-',
         { i: '📄', t: '새 파일', off: ro, f: () => newItem(path) }, { i: 'ℹ️', t: '속성', f: () => propsOf(it) }]);
     } else if (folEl && folEl.dataset.go !== 'root' && folEl.dataset.go !== ALL) {
@@ -640,6 +661,7 @@
     catch (e) { it.ck[c] = !v; render(); dialog('저장 실패', errMsg(e)); }
   }
   document.addEventListener('click', (e) => {
+    if (e.target.closest('a.lkb, .plinks a, .pbody a')) { closeMenu(); return; }
     if (e.target.closest('.ctx')) return;
     if (e.target.closest('[data-open]')) { e.preventDefault(); const x = S.items.find((i) => i.id === sel); if (x) openPage(x); return; }
     closeMenu();
@@ -653,7 +675,7 @@
       const k = m.dataset.m;
       if (k === 'view') { $('viewbtn').click(); }
       else if (k === 'file') refresh(true);
-      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누르면 노션 페이지가 열려요.<br>🖱 오른쪽 클릭(태블릿은 길게 누르기)으로 이름 바꾸기 · 새 파일 · 삭제 · 속성.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
+      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누르면 미리보기 창이 떠요. 📕 배지는 PDF · 링크로 바로 가요.<br>🖱 오른쪽 클릭(태블릿은 길게 누르기)으로 이름 바꾸기 · 새 파일 · 삭제 · 속성.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
       else if (k === 'fav') { ckf = ckf === 'y' ? '' : 'y'; render(); }
       else if (k === 'edit') { $('q').focus(); }
     }
