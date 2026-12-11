@@ -55,6 +55,7 @@
   .tree div .n { margin-left: auto; font-size: 10px; opacity: .75; }
   .tree div svg { flex: none; }
   .tree .sub { padding-left: 16px; }
+  .tree .sub2 { padding-left: 30px; }
   .main { flex: 1; min-width: 0; overflow: auto; position: relative; background-color: #fff; background-image: radial-gradient(color-mix(in srgb, var(--a2) 70%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; }
   .main::-webkit-scrollbar, .side::-webkit-scrollbar { width: 12px; height: 12px; }
   .main::-webkit-scrollbar-track, .side::-webkit-scrollbar-track { background: var(--soft); }
@@ -337,11 +338,13 @@
     const props = ds.properties || {};
     const want = P('cat');
     let cat = null;
-    const catTypes = ['select', 'status', 'multi_select'];
+    const catTypes = ['select', 'status', 'multi_select', 'relation'];
     if (want !== '-') {
       const name = want && props[want] && catTypes.includes(props[want].type) ? want : Object.keys(props).find((k) => props[k].type === 'select') || Object.keys(props).find((k) => props[k].type === 'status') || Object.keys(props).find((k) => props[k].type === 'multi_select');
-      if (name) { const pr = props[name]; cat = { name, type: pr.type, options: ((pr[pr.type] || {}).options || []).map((o) => ({ name: o.name, color: o.color })) }; }
+      if (name) { const pr = props[name]; cat = { name, type: pr.type, options: pr.type === 'relation' ? [] : ((pr[pr.type] || {}).options || []).map((o) => ({ name: o.name, color: o.color })) }; }
     }
+    const wantSub = P('sub'); let sub = null;
+    if (wantSub && props[wantSub] && ['select', 'status', 'multi_select'].includes(props[wantSub].type) && (!cat || wantSub !== cat.name)) { const pr = props[wantSub]; sub = { name: wantSub, type: pr.type, options: ((pr[pr.type] || {}).options || []).map((o) => ({ name: o.name, color: o.color })) }; }
     const wantCk = P('checks');
     let checks = Object.keys(props).filter((k) => props[k].type === 'checkbox');
     if (wantCk === '-') checks = []; else if (wantCk) { const w = wantCk.split(',').map((s) => s.trim()).filter((k) => checks.includes(k)); if (w.length) checks = w; }
@@ -355,14 +358,25 @@
         const pv = {}; for (const k in pp) { if (k === tk) continue; const v = show(pp[k]); if (v !== '') pv[k] = v; }
         const lks = pageLinks(pp, []); const lk = lks[0] ? { u: lks[0].u, pdf: lks[0].pdf } : null;
         let cats = [];
-        if (cat && pp[cat.name]) { const v = pp[cat.name]; cats = v.type === 'multi_select' ? (v.multi_select || []).map((o) => o.name) : v[v.type] ? [v[v.type].name] : []; }
+        const vals = (v) => (!v ? [] : v.type === 'relation' ? (v.relation || []).map((o) => o.id) : v.type === 'multi_select' ? (v.multi_select || []).map((o) => o.name) : v[v.type] ? [v[v.type].name] : []);
+        if (cat) cats = vals(pp[cat.name]);
+        const subs = sub ? vals(pp[sub.name]) : [];
         const ck = {}; checks.forEach((c) => { ck[c] = !!(pp[c] && pp[c].checkbox); });
-        items.push({ id: pg.id, title: tk ? plain(pp[tk].title) : '', icon: pg.icon && pg.icon.type === 'emoji' ? pg.icon.emoji : '', url: pg.url, cats, ck, pv, lk, ct: pg.created_time, et: pg.last_edited_time });
+        items.push({ id: pg.id, title: tk ? plain(pp[tk].title) : '', icon: pg.icon && pg.icon.type === 'emoji' ? pg.icon.emoji : '', url: pg.url, cats, subs, ck, pv, lk, ct: pg.created_time, et: pg.last_edited_time });
       }
       if (!r.has_more) break; cursor = r.next_cursor;
     }
+    if (cat && cat.type === 'relation') {
+      const ids = [...new Set(items.flatMap((it) => it.cats))];
+      const named = [];
+      for (let i = 0; i < ids.length; i += 6) {
+        const part = await Promise.all(ids.slice(i, i + 6).map((id) => api('GET', '/v1/pages/' + id).then((pg) => { const pp = pg.properties || {}; const tk = Object.keys(pp).find((k) => pp[k].type === 'title'); return { key: id, name: (tk && plain(pp[tk].title)) || '제목 없음', color: 'default' }; }).catch(() => ({ key: id, name: '(볼 수 없는 페이지)', color: 'gray' }))));
+        named.push(...part);
+      }
+      cat.options = named.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    }
     const tkey = Object.keys(props).find((k) => props[k].type === 'title') || '이름';
-    return { title: P('title') || dbTitle || plain(ds.title) || 'my_files', cat, checks, items, at: Date.now(), ds: dsId, tkey };
+    return { title: P('title') || dbTitle || plain(ds.title) || 'my_files', cat, sub, checks, items, at: Date.now(), ds: dsId, tkey };
   }
   function demo() {
     const opts = [['정보이론', 'pink'], ['선형대수', 'purple'], ['확률통계', 'blue'], ['PyTorch', 'orange']];
@@ -373,16 +387,27 @@
   // ---------- derived ----------
   const folders = () => {
     if (!S.cat) return [];
-    const f = S.cat.options.map((o) => ({ key: o.name, name: o.name, color: o.color }));
+    const f = S.cat.options.map((o) => ({ key: o.key || o.name, name: o.name, color: o.color }));
     const known = new Set(f.map((x) => x.key));
     S.items.forEach((it) => it.cats.forEach((c) => { if (!known.has(c)) { known.add(c); f.push({ key: c, name: c, color: 'default' }); } }));
     if (S.items.some((it) => !it.cats.length)) f.push({ key: NONE, name: '분류 없음', color: 'gray' });
     return f.map((x) => ({ ...x, items: S.items.filter((it) => (x.key === NONE ? !it.cats.length : it.cats.includes(x.key))) }));
   };
+  const SEP = '::';
+  const catName = (k) => { const o = S.cat && S.cat.options.find((x) => (x.key || x.name) === k); return o ? o.name : k === NONE ? '분류 없음' : k; };
+  const inFolder = (fk) => (fk === NONE ? S.items.filter((it) => !it.cats.length) : S.items.filter((it) => it.cats.includes(fk)));
+  const subFolders = (fk) => {
+    if (!S.sub) return [];
+    const base = inFolder(fk);
+    const o = S.sub.options.map((x) => ({ key: fk + SEP + x.name, name: x.name, color: x.color, items: base.filter((it) => (it.subs || []).includes(x.name)) }));
+    return o.filter((x) => x.items.length);
+  };
   const mainCk = () => S.checks[0];
   const fcol = (c) => (FOLD === 'theme' ? '' : NCOL[c] || '');
   function visibleItems() {
-    let list = path === ALL || !S.cat ? S.items : path === NONE ? S.items.filter((it) => !it.cats.length) : S.items.filter((it) => it.cats.includes(path));
+    let list;
+    if (path && path.includes(SEP)) { const [fk, sk] = path.split(SEP); list = inFolder(fk).filter((it) => (it.subs || []).includes(sk)); }
+    else list = path === ALL || !S.cat ? S.items : inFolder(path);
     if (ckf && mainCk()) list = list.filter((it) => (ckf === 'y') === !!it.ck[mainCk()]);
     if (q) list = list.filter((it) => it.title.toLowerCase().includes(q));
     return list;
@@ -398,19 +423,20 @@
     // dropdown
     const cs = $('catSel');
     cs.innerHTML = (S.cat ? `<option value="">▤ 폴더 모아보기</option>` : '') + `<option value="${ALL}">▸ 모든 파일 (${S.items.length})</option>` + fs.map((f) => `<option value="${esc(f.key)}">▸ ${esc(f.name)} (${f.items.length})</option>`).join('');
-    cs.value = path == null ? (S.cat ? '' : ALL) : path;
+    cs.value = path == null ? (S.cat ? '' : ALL) : path.split(SEP)[0];
     const ks = $('ckSel');
     ks.style.display = mainCk() ? '' : 'none';
     if (mainCk()) { ks.innerHTML = `<option value="">♡♥ 전체</option><option value="y">♥ ${esc(mainCk())}</option><option value="n">♡ 아직</option>`; ks.value = ckf; }
     $('back').disabled = !hist.length; $('fwd').disabled = !fut.length; $('up').disabled = path == null || !S.cat;
     $('viewbtn').innerHTML = px(view === 'icon' ? 'list' : 'grid');
     // crumb
-    const here = path == null ? null : path === ALL ? '모든 파일' : path === NONE ? '분류 없음' : path;
-    $('crumb').innerHTML = `${px('floppy')} <a data-go="root">C:</a><i>›</i><a data-go="root">${esc(S.title)}</a>` + (here ? `<i>›</i>${px(path === ALL ? 'file' : 'folder', { s: 1 })}<span>${esc(here)}</span>` : '') + (q ? `<i>›</i>${px('search')}<span>"${esc(q)}"</span>` : '');
+    const [pk, psk] = path ? path.split(SEP) : [];
+    const here = path == null ? null : path === ALL ? '모든 파일' : catName(pk);
+    $('crumb').innerHTML = `${px('floppy')} <a data-go="root">C:</a><i>›</i><a data-go="root">${esc(S.title)}</a>` + (here ? `<i>›</i>${px(path === ALL ? 'file' : 'folder', { s: 1 })}${psk ? `<a data-go="${esc(pk)}">${esc(here)}</a><i>›</i>${px('folder', { s: 1 })}<span>${esc(psk)}</span>` : `<span>${esc(here)}</span>`}` : '') + (q ? `<i>›</i>${px('search')}<span>"${esc(q)}"</span>` : '');
     // side tree
     const cnt = (list) => (mainCk() ? `${list.filter((i) => i.ck[mainCk()]).length}/${list.length}` : list.length);
     $('side').innerHTML = `<h4>✧ 폴더</h4><div class="tree"><div data-go="root" class="${path == null && S.cat ? 'on' : ''}">${px('floppy')} <span>${esc(S.title)}</span></div>` +
-      fs.map((f) => `<div class="sub ${path === f.key ? 'on' : ''}" data-go="${esc(f.key)}">${folder(fcol(f.color), 1)}<span>${esc(f.name)}</span><span class="n">${cnt(f.items)}</span></div>`).join('') +
+      fs.map((f) => `<div class="sub ${path === f.key ? 'on' : ''}" data-go="${esc(f.key)}">${folder(fcol(f.color), 1)}<span>${esc(f.name)}</span><span class="n">${cnt(f.items)}</span></div>` + (pk === f.key ? subFolders(f.key).map((x) => `<div class="sub2 ${path === x.key ? 'on' : ''}" data-go="${esc(x.key)}">${folder(fcol(x.color), 1)}<span>${esc(x.name)}</span><span class="n">${cnt(x.items)}</span></div>`).join('') : '')).join('') +
       `<div class="${path === ALL || (!S.cat && path == null) ? 'on' : ''} ${S.cat ? 'sub' : ''}" data-go="${ALL}">${file(1)} <span>모든 파일</span><span class="n">${cnt(S.items)}</span></div></div>` +
       (S.checks.length ? `<h4 style="margin-top:10px">✧ 체크</h4><div class="tree">${S.checks.map((c) => `<div style="cursor:default">${px('heart')} <span>${esc(c)}</span><span class="n">${S.items.filter((i) => i.ck[c]).length}/${S.items.length}</span></div>`).join('')}</div>` : '');
     // main
@@ -419,17 +445,25 @@
       const list = fs.filter((f) => !ckf || f.items.some((it) => (ckf === 'y') === !!it.ck[mainCk()]));
       html = list.length ? `<div class="grid">${list.map((f) => `<div class="it" data-go="${esc(f.key)}" title="${esc(f.name)}"><div class="pic">${folder(fcol(f.color))}</div><div class="nm">${esc(f.name)}</div><div class="cnt">${mainCk() ? '♥ ' : ''}${cnt(f.items)}</div></div>`).join('')}</div>` : `<div class="empty">${folder('', 3)}<br>폴더가 비어 있어요</div>`;
       setStatus(fs.length + '개 폴더', S.items);
+    } else if (S.sub && path && path !== ALL && !path.includes(SEP) && !q) {
+      const subs = subFolders(path).filter((x) => !ckf || x.items.some((it) => (ckf === 'y') === !!it.ck[mainCk()]));
+      const loose = visibleItems().filter((it) => !(it.subs || []).length);
+      html = (subs.length || loose.length) ? `<div class="grid">${subs.map((x) => `<div class="it" data-go="${esc(x.key)}" title="${esc(x.name)}"><div class="pic">${folder(fcol(x.color))}</div><div class="nm">${esc(x.name)}</div><div class="cnt">${mainCk() ? '♥ ' : ''}${cnt(x.items)}</div></div>`).join('')}</div>` + (loose.length ? filesHtml(loose, false) : '') : `<div class="empty">${folder('', 3)}<br>폴더가 비어 있어요</div>`;
+      setStatus(`${subs.length}개 폴더 · ${loose.length}개 파일`, inFolder(path));
     } else {
       const list = visibleItems();
       const showCat = S.cat && (path === ALL || path == null || q);
       const hasLk = list.some((x) => x.lk);
       if (!list.length) html = `<div class="empty">${px('search', { s: 3 })}<br>찾는 파일이 없어요<br><span style="font-size:11px">검색어나 체크 필터를 바꿔 보세요</span></div>`;
-      else if (view === 'icon') html = `<div class="grid">${list.map((it) => `<div class="it ${sel === it.id ? 'on' : ''}" data-id="${it.id}" title="${esc(it.title)}"><div class="pic">${file()}</div><div class="nm">${esc(it.title || '제목 없음')}</div>${S.checks.length ? `<div class="cks">${S.checks.map((c) => ckBox(it, c)).join('')}</div>` : ''}</div>`).join('')}</div>`;
-      else html = `<table class="ls"><thead><tr><th>이름</th>${showCat ? `<th>${esc(S.cat.name)}</th>` : ''}${S.checks.map((c) => `<th class="c">${esc(c)}</th>`).join('')}${hasLk ? '<th class="c">링크</th>' : ''}</tr></thead><tbody>${list.map((it) => `<tr class="${sel === it.id ? 'on' : ''}" data-id="${it.id}"><td><span class="ni">${file(1)}<span>${esc(it.title || '제목 없음')}</span></span></td>${showCat ? `<td>${it.cats.map((c) => `<span class="tag">${esc(c)}</span>`).join(' ')}</td>` : ''}${S.checks.map((c) => `<td class="c">${ckBox(it, c)}</td>`).join('')}${hasLk ? `<td class="c">${lkb(it)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+      else html = filesHtml(list, showCat, hasLk);
       setStatus(list.length + '개 개체', list);
     }
     $('main').innerHTML = html;
     sparkles();
+  }
+  function filesHtml(list, showCat, hasLk = list.some((x) => x.lk)) {
+      if (view === 'icon') return `<div class="grid">${list.map((it) => `<div class="it ${sel === it.id ? 'on' : ''}" data-id="${it.id}" title="${esc(it.title)}"><div class="pic">${file()}</div><div class="nm">${esc(it.title || '제목 없음')}</div>${S.checks.length ? `<div class="cks">${S.checks.map((c) => ckBox(it, c)).join('')}</div>` : ''}</div>`).join('')}</div>`;
+      return `<table class="ls"><thead><tr><th>이름</th>${showCat ? `<th>${esc(S.cat.name)}</th>` : ''}${S.checks.map((c) => `<th class="c">${esc(c)}</th>`).join('')}${hasLk ? '<th class="c">링크</th>' : ''}</tr></thead><tbody>${list.map((it) => `<tr class="${sel === it.id ? 'on' : ''}" data-id="${it.id}"><td><span class="ni">${file(1)}<span>${esc(it.title || '제목 없음')}</span></span></td>${showCat ? `<td>${it.cats.map((c) => `<span class="tag">${esc(catName(c))}</span>`).join(' ')}</td>` : ''}${S.checks.map((c) => `<td class="c">${ckBox(it, c)}</td>`).join('')}${hasLk ? `<td class="c">${lkb(it)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
   }
   const lkb = (it) => (it.lk ? `<a class="lkb ${it.lk.pdf ? 'pdf' : ''}" href="${esc(it.lk.u)}" target="_blank" rel="noopener" title="${it.lk.pdf ? 'PDF 열기' : '링크 열기'}">${px(it.lk.pdf ? 'pdf' : 'link')}</a>` : '');
   const ckBox = (it, c) => `<span class="ck ${it.ck[c] ? 'y' : ''} ${EDIT || S.demo ? 'ed' : ''}" data-ck="${esc(c)}" data-id="${it.id}" title="${esc(c)}${it.ck[c] ? ' ♥' : ''}"></span>`;
@@ -606,13 +640,18 @@
   }
   async function newItem(cat) {
     if (!canEdit()) return needEdit();
-    const where = cat && cat !== ALL && cat !== NONE ? cat : '';
-    const nm = await ask({ title: '새 파일', msg: where ? `<b>${esc(where)}</b> 폴더에 새 파일을 만들어요.` : '새 파일 이름을 입력하세요.', icon: 'file', input: '새 파일' }); if (!nm) return;
-    const it = { id: 'new' + Date.now(), title: nm, icon: '', url: '', cats: where ? [where] : [], ck: Object.fromEntries(S.checks.map((c) => [c, false])), pv: {}, ct: new Date().toISOString(), et: new Date().toISOString() };
+    const [ck0, sk0] = cat && cat !== ALL ? cat.split(SEP) : [];
+    const where = ck0 && ck0 !== NONE ? ck0 : '';
+    const wsub = sk0 || '';
+    const label = [where && catName(where), wsub].filter(Boolean).join(' › ');
+    const nm = await ask({ title: '새 파일', msg: label ? `<b>${esc(label)}</b> 폴더에 새 파일을 만들어요.` : '새 파일 이름을 입력하세요.', icon: 'file', input: '새 파일' }); if (!nm) return;
+    const it = { id: 'new' + Date.now(), title: nm, icon: '', url: '', cats: where ? [where] : [], subs: wsub ? [wsub] : [], ck: Object.fromEntries(S.checks.map((c) => [c, false])), pv: {}, ct: new Date().toISOString(), et: new Date().toISOString() };
     S.items.push(it); sel = it.id; render();
     if (S.demo) { store.set('demoItems', S.items); return; }
     const props = { [S.tkey]: { title: [{ text: { content: nm } }] } };
-    if (where && S.cat) props[S.cat.name] = S.cat.type === 'multi_select' ? { multi_select: [{ name: where }] } : { [S.cat.type]: { name: where } };
+    const setv = (c, v) => (c.type === 'relation' ? { relation: [{ id: v }] } : c.type === 'multi_select' ? { multi_select: [{ name: v }] } : { [c.type]: { name: v } });
+    if (where && S.cat) props[S.cat.name] = setv(S.cat, where);
+    if (wsub && S.sub) props[S.sub.name] = setv(S.sub, wsub);
     try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: S.ds }, properties: props }); it.id = pg.id; it.url = pg.url; sel = pg.id; render(); store.set('cache', S); }
     catch (e) { S.items.splice(S.items.indexOf(it), 1); render(); dialog('새 파일 실패', errMsg(e)); }
   }
@@ -652,7 +691,9 @@
         { i: 'pencil', t: '이름 바꾸기', k: 'F2', off: ro, f: () => renameItem(it) }, { i: 'trash', t: '삭제', k: 'Del', off: ro, f: () => deleteItem(it) }, '-',
         { i: 'file', t: '새 파일', off: ro, f: () => newItem(path) }, { i: 'info', t: '속성', f: () => propsOf(it) }]);
     } else if (folEl && folEl.dataset.go !== 'root' && folEl.dataset.go !== ALL) {
-      const f = folders().find((x) => x.key === folEl.dataset.go); if (!f) return;
+      const gk = folEl.dataset.go;
+      if (gk.includes(SEP)) { menu(x, y, [{ i: 'folder', t: '<b>열기</b>', f: () => go(gk) }, { i: 'file', t: '이 폴더에 새 파일', off: ro, f: () => newItem(gk) }]); return; }
+      const f = folders().find((x) => x.key === gk); if (!f) return;
       menu(x, y, [{ i: 'folder', t: '<b>열기</b>', f: () => go(f.key) }, { i: 'file', t: '이 폴더에 새 파일', off: ro || f.key === NONE, f: () => newItem(f.key) }, '-', { i: 'info', t: '속성', f: () => folderProps(f) }]);
     } else {
       menu(x, y, [{ i: 'file', t: '새 파일', off: ro, f: () => newItem(path) }, '-', { i: 'reload', t: '새로고침', f: () => refresh(true) }, { i: view === 'icon' ? 'list' : 'grid', t: view === 'icon' ? '자세히 보기' : '큰 아이콘 보기', f: () => $('viewbtn').click() }]);
@@ -727,7 +768,7 @@
   });
   $('back').onclick = () => { if (!hist.length) return; fut.push(path); go(hist.pop(), false); };
   $('fwd').onclick = () => { if (!fut.length) return; hist.push(path); go(fut.pop(), false); };
-  $('up').onclick = () => go(null);
+  $('up').onclick = () => go(path && path.includes(SEP) ? path.split(SEP)[0] : null);
   $('reload').onclick = () => refresh(true);
   $('viewbtn').onclick = () => { view = view === 'icon' ? 'list' : 'icon'; store.set('view', view); if (S.cat && path == null) go(ALL); else render(); };
   $('catSel').onchange = (e) => go(e.target.value || null);

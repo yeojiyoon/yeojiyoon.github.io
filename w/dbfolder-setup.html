@@ -146,6 +146,7 @@
         <div class="msg" id="msg"></div>
         <div class="props" id="props">
           <div class="field"><label>📁 폴더로 나눌 카테고리 <small>· 선택 · 상태 · 다중 선택 속성</small></label><select class="inp" id="cat"></select></div>
+          <div class="field"><label>📂 폴더 안 하위 폴더 <small>· 예: 연구 폴더 안에 카테고리별 폴더</small></label><select class="inp" id="sub"></select></div>
           <div class="field"><label>♥ 보여 줄 체크박스 <small>· 첫 번째가 진행률 · 필터 기준이에요</small></label><div class="chips" id="checks"></div></div>
           <label class="toggle"><input type="checkbox" id="edit"> 위젯에서 수정하기 <small class="muted">(체크 · 이름 바꾸기 · 새 파일 · 삭제 · 통합에 “콘텐츠 업데이트 · 삽입” 권한 필요)</small></label>
         </div>
@@ -283,11 +284,14 @@
       const ds = await api('GET', '/v1/data_sources/' + dsId);
       const props = ds.properties || {};
       title = title || (ds.title || []).map((t) => t.plain_text).join('');
-      const cats = Object.keys(props).filter((k) => ['select', 'status', 'multi_select'].includes(props[k].type));
+      const cats = Object.keys(props).filter((k) => ['select', 'status', 'multi_select', 'relation'].includes(props[k].type));
+      const subsOk = Object.keys(props).filter((k) => ['select', 'status', 'multi_select'].includes(props[k].type));
       const cks = Object.keys(props).filter((k) => props[k].type === 'checkbox');
-      const tn = { select: '선택', status: '상태', multi_select: '다중 선택' };
+      const tn = { select: '선택', status: '상태', multi_select: '다중 선택', relation: '연결된 페이지' };
       $('cat').innerHTML = cats.map((k) => `<option value="${esc(k)}">📁 ${esc(k)} (${tn[props[k].type]})</option>`).join('') + '<option value="-">폴더 없이 전체 파일만</option>';
       if (saved.cat && (cats.includes(saved.cat) || saved.cat === '-')) $('cat').value = saved.cat;
+      $('sub').innerHTML = '<option value="">하위 폴더 없음</option>' + subsOk.map((k) => `<option value="${esc(k)}">📁 ${esc(k)} (${tn[props[k].type]})</option>`).join('');
+      if (saved.sub && subsOk.includes(saved.sub)) $('sub').value = saved.sub;
       const prevCk = saved.checks ? saved.checks.split(',') : cks;
       $('checks').innerHTML = cks.length ? cks.map((k) => `<label class="chip"><input type="checkbox" value="${esc(k)}" ${prevCk.includes(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('') : '<span class="muted">이 DB에는 체크박스 속성이 없어요</span>';
       $('props').classList.add('show');
@@ -301,7 +305,7 @@
       update();
     }
   };
-  ['cat', 'font', 'title', 'view', 'fold', 'openMode', 'edit', 'putKey', 'proxy', 'db'].forEach((k) => $(k).addEventListener('change', update));
+  ['cat', 'sub', 'font', 'title', 'view', 'fold', 'openMode', 'edit', 'putKey', 'proxy', 'db'].forEach((k) => $(k).addEventListener('change', update));
   $('checks').addEventListener('change', update);
   $('title').addEventListener('input', debounce(update, 400));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -314,6 +318,7 @@
     else q.set('demo', '1');
     if (live) {
       q.set('cat', $('cat').value);
+      if ($('sub').value && $('sub').value !== $('cat').value) q.set('sub', $('sub').value);
       const cks = [...$('checks').querySelectorAll('input:checked')].map((i) => i.value);
       q.set('checks', cks.length ? cks.join(',') : '-');
       if ($('edit').checked) q.set('edit', '1');
@@ -340,7 +345,7 @@
     const pv = build(true);
     if (pv !== lastPv) { lastPv = pv; $('pv').src = pv; }
     $('out').value = schema ? build(false) : '(위에서 내 DB를 고르면 내 위젯 링크가 만들어져요. 지금은 미리보기용 링크예요)\n' + build(false);
-    const s = { theme, proxy: $('proxy').value, db: $('db').value, font: $('font').value, title: $('title').value, view: $('view').value, fold: $('fold').value, openMode: $('openMode').value, edit: $('edit').checked, cat: $('cat').value || saved.cat, checks: schema ? [...$('checks').querySelectorAll('input:checked')].map((i) => i.value).join(',') : saved.checks, col: ['c1', 'c2', 'c3', 'c4'].map((id) => $(id).value.slice(1)).join(',') };
+    const s = { theme, proxy: $('proxy').value, db: $('db').value, font: $('font').value, title: $('title').value, view: $('view').value, fold: $('fold').value, openMode: $('openMode').value, edit: $('edit').checked, cat: $('cat').value || saved.cat, sub: $('sub').value || saved.sub, checks: schema ? [...$('checks').querySelectorAll('input:checked')].map((i) => i.value).join(',') : saved.checks, col: ['c1', 'c2', 'c3', 'c4'].map((id) => $(id).value.slice(1)).join(',') };
     try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) {}
   }
   function copy(text, el) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => { el.textContent = '✧ 복사했어요!'; }).catch(() => { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); el.textContent = '✧ 복사했어요!'; }); setTimeout(() => (el.textContent = ''), 2200); }
