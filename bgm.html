@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BGM.exe · Pink Diary</title>
-<!-- 노션 페이지용 BGM 플레이어. 직접 만든 칩튠 4곡이 기본으로 들어 있음(저작권 걱정 없음)
-     params: src=mp3주소[,주소…]  names=곡이름[,…]  only=1(내 곡만)  track=0  vol=0.6  theme=…  col=메인,연한,배경,글자  font=galmuri|neodgm  title=창제목
+<!-- 노션 페이지용 BGM 플레이어
+     params: yt=유튜브링크또는ID[,…]  list=유튜브재생목록ID  screen=0(영상 숨김)  src=mp3주소[,주소…]  names=곡이름[,…]  only=1(내 곡만)  track=0  vol=0.6  theme=…  col=메인,연한,배경,글자  font=galmuri|neodgm  title=창제목
      노션은 자동재생을 막아서 ▶를 한 번 눌러야 소리가 나요. -->
 <style>
   :root { --a: #ff7eb9; --a2: #ffd1e8; --bg: #fff4fa; --ink: #5a2a46; --font: 'Galmuri11', system-ui, sans-serif; }
@@ -33,6 +33,10 @@
   .on .reel { animation: spin 1.4s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .cas .tape { position: absolute; left: 50%; bottom: 16px; width: 30px; height: 8px; margin-left: -15px; background: #6b4a3a; border-radius: 3px; }
+  .scr { display: none; position: relative; aspect-ratio: 16 / 9; border: 2px solid var(--frame); border-radius: 8px; overflow: hidden; background: #2a1626; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 40%, transparent); }
+  .scr iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .yt .scr { display: block; } .yt .cas { height: 58px; } .yt .cas .reels { display: none; } .yt .cas .tape { display: none; } .yt .cas .lbl { height: 38px; }
+  .noscr .scr { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; display: block; } .noscr .cas { height: 112px; } .noscr .cas .reels, .noscr .cas .tape { display: flex; } .noscr .cas .tape { display: block; }
   .vis { height: 30px; display: flex; align-items: flex-end; gap: 2px; padding: 3px 4px; border: 1.5px solid var(--frame); border-radius: 6px; background: #2a1626; }
   .vis i { flex: 1; background: linear-gradient(0deg, var(--a), #fff3b8); height: 2px; transition: height .08s; image-rendering: pixelated; }
   .ctl { display: flex; gap: 5px; justify-content: center; }
@@ -44,6 +48,10 @@
   .list { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 2px solid var(--frame); border-radius: 9px; background: var(--white); overflow: hidden; }
   .list h4 { margin: 0; padding: 5px 9px; font-weight: normal; background: linear-gradient(180deg, var(--soft), var(--a2)); border-bottom: 1.5px solid color-mix(in srgb, var(--frame) 45%, transparent); display: flex; gap: 6px; align-items: center; }
   .list h4 span { margin-left: auto; font-size: 10.5px; color: var(--muted); cursor: pointer; }
+  .list h4 #add { margin-left: 6px; font-size: 14px; color: var(--deep); }
+  .addrow { display: none; gap: 4px; padding: 5px 7px; border-bottom: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); }
+  .addrow.on { display: flex; } .addrow input { flex: 1; min-width: 0; height: 24px; border: 1.5px solid var(--frame); border-radius: 6px; padding: 0 6px; background: var(--white); } .addrow .btn { height: 24px; }
+  .tr .del { color: var(--muted); padding: 0 2px; display: none; } .tr:hover .del { display: inline; }
   .tracks { flex: 1; overflow: auto; }
   .tr { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border-bottom: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); cursor: pointer; }
   .tr:hover { background: var(--soft); }
@@ -57,6 +65,19 @@
   @keyframes eq { from { height: 2px; } to { height: 10px; } }
   .hint { padding: 5px 9px; font-size: 10px; color: var(--muted); border-top: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); }
   .px { flex: none; }
+  /* fantasy skin */
+  html.rpg { --a: #f2c35b; --a2: #9a6422; --frame: #f2c35b; --deep: #24150a; --ink: #fbeccb; --muted: #c9a77a; --white: #2a180c; --soft: #3b2413; --face: #3b2413; }
+  html.rpg body { image-rendering: pixelated; }
+  html.rpg .win { border: 3px solid #f2c35b; outline: 3px solid #1a0e05; box-shadow: inset 0 0 0 2px #9a6422, 4px 4px 0 3px rgba(0,0,0,.35); border-radius: 6px; background: linear-gradient(180deg, #3b2413, #24150a); margin: 3px; height: calc(100% - 6px); }
+  html.rpg .tb { background: none; border-bottom: 2px solid #9a6422; color: #ffd76a; } html.rpg .tb::before { display: none; } html.rpg .tb .ttl { text-shadow: none; } html.rpg .tb .wb { display: none; }
+  html.rpg .main { background: none; }
+  html.rpg .cas { background: linear-gradient(180deg, #5a3a1e, #3b2413); border-color: #f2c35b; box-shadow: 0 0 0 2px #1a0e05; border-radius: 4px; }
+  html.rpg .cas .lbl { background: #f6e6c2; border-color: #9a6422; } html.rpg .cas .lbl b { color: #7a4a14; }
+  html.rpg .list { background: #24150a; border-color: #9a6422; border-radius: 3px; } html.rpg .list h4 { background: none; color: #ffd76a; border-bottom-color: #9a6422; }
+  html.rpg .tr.cur { background: #5a3a1e; color: #ffd76a; } html.rpg .tr:hover { background: #3b2413; }
+  html.rpg .btn { background: linear-gradient(180deg, #5a3a1e, #24150a); border: 2px solid #f2c35b; color: #fbeccb; box-shadow: 0 2px 0 #1a0e05; border-radius: 3px; } html.rpg .btn.play { color: #ffd76a; }
+  html.rpg .vis, html.rpg .scr { border-color: #9a6422; border-radius: 3px; box-shadow: none; } html.rpg .vis i { background: linear-gradient(0deg, #9a6422, #ffd76a); }
+  html.rpg .addrow input { background: #1a0e05; }
   @media (max-width: 380px) { .main { flex-direction: column; overflow: auto; } .deck { width: auto; } .list { min-height: 140px; } }
 </style>
 </head>
@@ -65,12 +86,12 @@
   <div class="tb"><span id="ico"></span><span class="ttl" id="ttl">♪ BGM.exe</span><button class="wb">‒</button><button class="wb">□</button><button class="wb x">♥</button></div>
   <div class="main paused" id="main">
     <div class="deck">
-      <div class="cas" id="cas"><div class="lbl"><b id="now">—</b><small id="sub">SIDE A · press ▶</small></div><div class="reels"><span class="reel"></span><span class="reel"></span></div><div class="tape"></div></div>
+      <div class="scr" id="scr"><div id="ytp"></div></div><div class="cas" id="cas"><div class="lbl"><b id="now">—</b><small id="sub">SIDE A</small></div><div class="reels"><span class="reel"></span><span class="reel"></span></div><div class="tape"></div></div>
       <div class="vis" id="vis"></div>
       <div class="ctl"><button class="btn" id="prev" title="이전 곡">◀◀</button><button class="btn play" id="play" title="재생">▶</button><button class="btn" id="next" title="다음 곡">▶▶</button><button class="btn" id="loop" title="반복">↻</button></div>
       <div class="vol"><span>VOL</span><input type="range" id="vol" min="0" max="1" step="0.05"><span id="vv"></span></div>
     </div>
-    <div class="list"><h4><span id="lico"></span>PLAYLIST<span id="mode">반복: 전체</span></h4><div class="tracks" id="tracks"></div><div class="hint">♪ 기본 곡은 Pink Diary 오리지널 칩튠이에요</div></div>
+    <div class="list"><h4><span id="lico"></span>PLAYLIST<span id="mode">ALL</span><span id="add" title="유튜브 링크 추가">＋</span></h4><div class="addrow" id="addrow"><input id="addin" placeholder="youtube.com/watch?v=…"><button class="btn" id="addok">OK</button></div><div class="tracks" id="tracks"></div></div>
   </div>
 </div>
 <script>
@@ -81,11 +102,12 @@
   let pal = THEMES[P('theme', 'bubblegum')] || THEMES.bubblegum;
   const col = P('col').split(',').map((h) => '#' + h.trim().replace('#', '')).filter((h) => /^#[0-9a-f]{3,8}$/i.test(h));
   if (col.length >= 3) pal = [col[0], col[1], col[2], col[3] || pal[3]];
-  ['--a', '--a2', '--bg', '--ink'].forEach((v, i) => document.documentElement.style.setProperty(v, pal[i]));
+  if (P('skin') !== 'rpg') ['--a', '--a2', '--bg', '--ink'].forEach((v, i) => document.documentElement.style.setProperty(v, pal[i]));
   const nn = parseInt(pal[2].slice(1, 7), 16); if ((0.299 * (nn >> 16) + 0.587 * ((nn >> 8) & 255) + 0.114 * (nn & 255)) / 255 < 0.4) document.documentElement.classList.add('dark');
   const FONTS = { galmuri: ["'Galmuri11'", 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css'], neodgm: ["'Neo둥근모'", 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css'] };
   const F = FONTS[P('font', 'galmuri')] || FONTS.galmuri; const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = F[1]; document.head.appendChild(lk);
   document.documentElement.style.setProperty('--font', `${F[0]}, 'Galmuri11', system-ui, sans-serif`);
+  if (P('skin') === 'rpg') { document.documentElement.classList.add('rpg'); $('ttl').textContent = '♪ MUSIC BOX'; }
   if (P('title')) $('ttl').textContent = P('title');
   const NOTE = ['.kk.....', '.kak....', '.kaak...', '.ka.k...', '.ka.....', 'kka.....', 'kkk.....', '.k......'];
   const px = (m, s = 1) => { let r = ''; m.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c === 'k' ? 'var(--frame)' : 'var(--a)'}"/>`; })); return `<svg class="px" viewBox="0 0 8 8" width="${8 * s}" height="${8 * s}" shape-rendering="crispEdges">${r}</svg>`; };
@@ -115,7 +137,12 @@
   // ---------- playlist ----------
   const custom = P('src').split(',').map((s) => s.trim()).filter((s) => /^https?:\/\//.test(s));
   const cnames = P('names').split(',');
-  const LIST = [...custom.map((u, i) => ({ url: u, name: (cnames[i] || '').trim() || decodeURIComponent(u.split('/').pop().split('?')[0]).replace(/\.[a-z0-9]+$/i, '') || 'My Track ' + (i + 1), tag: 'MY' })), ...(P('only') === '1' && custom.length ? [] : SONGS)];
+  const ytId = (v) => { v = v.trim(); const m = v.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : /^[\w-]{11}$/.test(v) ? v : ''; };
+  let SAVED = []; try { SAVED = JSON.parse(localStorage.getItem('pd-bgm-yt') || '[]'); } catch (e) {}
+  const YT = [...P('yt').split(',').map(ytId).filter(Boolean), ...SAVED.filter((x) => /^[\w-]{11}$/.test(x))];
+  const YLIST = (P('list').match(/(?:list=)?([\w-]{12,})/) || [])[1] || '';
+  const HASYT = YT.length || YLIST;
+  const LIST = HASYT ? (YT.length ? YT.map((id, i) => ({ saved: SAVED.includes(id) && !P('yt').includes(id), yt: id, name: (cnames[i] || '').trim() || 'TRACK ' + String(i + 1).padStart(2, '0'), tag: 'YT', auto: !(cnames[i] || '').trim() })) : [{ yt: '', name: 'PLAYLIST', tag: 'YT', auto: 1 }]) : [...custom.map((u, i) => ({ url: u, name: (cnames[i] || '').trim() || decodeURIComponent(u.split('/').pop().split('?')[0]).replace(/\.[a-z0-9]+$/i, '') || 'My Track ' + (i + 1), tag: 'MY' })), ...(P('only') === '1' && custom.length ? [] : SONGS)];
   let cur = Math.min(+P('track', 0) || 0, LIST.length - 1), playing = false, loopMode = 'all';
   let vol = Math.max(0, Math.min(1, parseFloat(P('vol', '0.6')))); try { const v = localStorage.getItem('pd-bgm-vol'); if (v !== null) vol = +v; } catch (e) {}
   $('vol').value = vol; $('vv').textContent = Math.round(vol * 100);
@@ -146,8 +173,22 @@
     }
   }
   function stopSynth() { clearInterval(timer); timer = null; }
-  function stopAll() { stopSynth(); if (audio) { audio.pause(); } }
+  function stopAll() { stopSynth(); if (audio) { audio.pause(); } if (ytp && ytReady) ytp.pauseVideo(); }
+  let ytp = null, ytReady = false, ytWant = false;
+  if (HASYT) {
+    $('main').classList.add('yt'); if (P('screen') === '0') $('main').classList.add('noscr');
+    window.onYouTubeIframeAPIReady = () => {
+      const pv = { autoplay: 0, controls: 0, disablekb: 1, modestbranding: 1, playsinline: 1, rel: 0, iv_load_policy: 3 };
+      if (YLIST) Object.assign(pv, { listType: 'playlist', list: YLIST });
+      ytp = new YT.Player('ytp', { width: '100%', height: '100%', videoId: YLIST ? undefined : LIST[cur].yt, playerVars: pv, events: {
+        onReady: () => { ytReady = true; ytp.setVolume(Math.round(vol * 100)); if (YLIST) { setTimeout(() => { const ids = ytp.getPlaylist() || []; if (ids.length) { LIST.length = 0; ids.forEach((id, i) => LIST.push({ yt: id, name: 'TRACK ' + String(i + 1).padStart(2, '0'), tag: 'YT', auto: 1 })); ui(); } }, 900); } if (ytWant) start(); },
+        onStateChange: (e) => { const d = ytp.getVideoData && ytp.getVideoData(); if (YLIST) { const i = ytp.getPlaylistIndex(); if (i >= 0 && i !== cur) { cur = i; } } if (d && d.title && LIST[cur] && LIST[cur].auto) { LIST[cur].name = d.title; LIST[cur].auto = 0; ui(); }
+          if (e.data === 1) { playing = true; ui(); } else if (e.data === 2) { playing = false; ui(); } else if (e.data === 0) { if (loopMode === 'one') { ytp.seekTo(0); ytp.playVideo(); } else if (!YLIST) go(cur + 1); } } } });
+    };
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc);
+  }
   function start() {
+    if (HASYT) { if (!ytReady) { ytWant = true; return; } if (YLIST) { if (ytp.getPlaylistIndex() !== cur) ytp.playVideoAt(cur); else ytp.playVideo(); } else { const vd = ytp.getVideoData && ytp.getVideoData(); if (!vd || vd.video_id !== LIST[cur].yt) ytp.loadVideoById(LIST[cur].yt); else ytp.playVideo(); } playing = true; ui(); return; }
     ensureCtx(); ctx.resume(); const t = LIST[cur];
     if (t.url) {
       if (!audio) { audio = new Audio(); audio.crossOrigin = 'anonymous'; audio.addEventListener('ended', () => (loopMode === 'one' ? (audio.currentTime = 0, audio.play()) : go(cur + 1))); try { mediaNode = ctx.createMediaElementSource(audio); mediaNode.connect(master); } catch (e) {} }
@@ -158,20 +199,25 @@
     playing = true; ui();
   }
   function go(i) { const was = playing; stopAll(); cur = (i + LIST.length) % LIST.length; playing = false; if (was) start(); else ui(); }
-  function ui() {
-    const t = LIST[cur]; $('now').textContent = t.name; $('sub').textContent = `${t.tag} · ${playing ? 'NOW PLAYING' : 'press ▶'}`;
+  function titles() { LIST.forEach((t) => { if (t.yt && t.auto && !t.asked) { t.asked = 1; fetch('https://noembed.com/embed?url=https://www.youtube.com/watch?v=' + t.yt).then((r) => r.json()).then((j) => { if (j.title && t.auto) { t.name = j.title; t.auto = 0; ui(); } }).catch(() => {}); } }); }
+  function ui() { titles();
+    const t = LIST[cur]; $('now').textContent = t.name; $('sub').textContent = `${t.tag} · ${playing ? 'NOW PLAYING' : 'PAUSE'}`;
     $('main').classList.toggle('on', playing); $('main').classList.toggle('paused', !playing); $('play').textContent = playing ? '❚❚' : '▶';
-    $('mode').textContent = '반복: ' + (loopMode === 'all' ? '전체' : '한 곡');
-    $('tracks').innerHTML = LIST.map((s, i) => `<div class="tr ${i === cur ? 'cur' : ''}" data-i="${i}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="eq"><b></b><b></b><b></b></span><span class="tg">${esc(s.tag)}</span></div>`).join('');
+    $('mode').textContent = loopMode === 'all' ? 'ALL' : 'ONE';
+    $('tracks').innerHTML = LIST.map((s, i) => `<div class="tr ${i === cur ? 'cur' : ''}" data-i="${i}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="nm">${esc(s.name)}</span><span class="eq"><b></b><b></b><b></b></span><span class="tg">${esc(s.tag)}</span>${s.saved ? `<span class="del" data-del="${i}">×</span>` : ''}</div>`).join('');
   }
   $('play').onclick = () => { if (playing) { stopAll(); playing = false; ui(); } else start(); };
   $('next').onclick = () => go(cur + 1); $('prev').onclick = () => go(cur - 1);
   const toggleLoop = () => { loopMode = loopMode === 'all' ? 'one' : 'all'; ui(); };
   $('loop').onclick = toggleLoop; $('mode').onclick = toggleLoop;
+  $('add').onclick = () => { $('addrow').classList.toggle('on'); $('addin').focus(); };
+  const addYt = () => { const id = ytId($('addin').value); if (!id) { $('addin').value = ''; return; } SAVED.push(id); try { localStorage.setItem('pd-bgm-yt', JSON.stringify(SAVED)); } catch (e) {} location.reload(); };
+  $('addok').onclick = addYt; $('addin').onkeydown = (e) => { if (e.key === 'Enter') addYt(); };
+  $('tracks').addEventListener('click', (e) => { const d = e.target.closest('[data-del]'); if (!d) return; e.stopPropagation(); const id = LIST[+d.dataset.del].yt; SAVED = SAVED.filter((x) => x !== id); try { localStorage.setItem('pd-bgm-yt', JSON.stringify(SAVED)); } catch (er) {} location.reload(); }, true);
   $('tracks').onclick = (e) => { const r = e.target.closest('[data-i]'); if (!r) return; const i = +r.dataset.i; if (i === cur && playing) return; stopAll(); cur = i; playing = false; start(); };
-  $('vol').oninput = (e) => { vol = +e.target.value; $('vv').textContent = Math.round(vol * 100); if (master) master.gain.value = vol; if (audio && !mediaNode) audio.volume = vol; try { localStorage.setItem('pd-bgm-vol', vol); } catch (er) {} };
+  $('vol').oninput = (e) => { vol = +e.target.value; $('vv').textContent = Math.round(vol * 100); if (master) master.gain.value = vol; if (audio && !mediaNode) audio.volume = vol; if (ytp && ytReady) ytp.setVolume(Math.round(vol * 100)); try { localStorage.setItem('pd-bgm-vol', vol); } catch (er) {} };
   const bars = [...$('vis').children], buf = new Uint8Array(32);
-  (function draw() { if (analyser && playing) { analyser.getByteFrequencyData(buf); bars.forEach((b, i) => (b.style.height = Math.max(2, Math.round((buf[i + 1] / 255) * 24 / 3) * 3) + 'px')); } else bars.forEach((b) => (b.style.height = '2px')); requestAnimationFrame(draw); })();
+  let ph = 0; (function draw() { if (HASYT && playing) { ph += 0.12; bars.forEach((b, i) => (b.style.height = Math.max(2, Math.round((Math.abs(Math.sin(ph + i * 0.7) * Math.sin(ph * 0.37 + i)) * 24) / 3) * 3) + 'px')); } else if (analyser && playing) { analyser.getByteFrequencyData(buf); bars.forEach((b, i) => (b.style.height = Math.max(2, Math.round((buf[i + 1] / 255) * 24 / 3) * 3) + 'px')); } else bars.forEach((b) => (b.style.height = '2px')); requestAnimationFrame(draw); })();
   ui();
 })();
 </script>

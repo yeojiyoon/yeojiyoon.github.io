@@ -135,6 +135,29 @@
   .peek .pbar { flex: none; display: flex; gap: 4px; align-items: center; padding: 4px 6px; background: var(--bg); border-bottom: 1.5px solid color-mix(in srgb, var(--frame) 40%, transparent); flex-wrap: wrap; }
   .peek .pbar .btn { height: 22px; font-size: 11px; }
   .peek .pbody { flex: 1; min-height: 0; overflow: auto; background: #fff; padding: 12px 16px 18px; line-height: 1.65; font-size: 12.5px; }
+
+  /* fantasy (skin=rpg) */
+  html.rpg body { image-rendering: pixelated; }
+  html.rpg .win { border: 3px solid #f2c35b; outline: 3px solid #1a0e05; box-shadow: inset 0 0 0 2px #9a6422, 4px 4px 0 3px rgba(0,0,0,.35); border-radius: 6px; background: #3b2413; margin: 3px; height: calc(100% - 6px); }
+  html.rpg .tb { background: linear-gradient(180deg, #3b2413, #24150a); border-bottom: 2px solid #9a6422; color: #ffd76a; } html.rpg .tb::before { display: none; } html.rpg .tb .ttl { text-shadow: none; }
+  html.rpg .tb .wb { border-radius: 2px; border-color: #f2c35b; background: #24150a; color: #f2c35b; }
+  html.rpg .menu, html.rpg .tools, html.rpg .addr, html.rpg .st { background: #2e1b0e; border-color: #5a3a1e; }
+  html.rpg .menu span:hover { background: #5a3a1e; color: #ffd76a; }
+  html.rpg .btn, html.rpg .sel, html.rpg .search, html.rpg .crumb, html.rpg .st .cell, html.rpg .ck, html.rpg .bar { background: #1a0e05; border-color: #9a6422; border-radius: 3px; color: #fbeccb; box-shadow: none; }
+  html.rpg .btn { background: linear-gradient(180deg, #5a3a1e, #24150a); border: 2px solid #f2c35b; box-shadow: 0 2px 0 #1a0e05; }
+  html.rpg .btn:hover { color: #ffd76a; background: linear-gradient(180deg, #7a4e26, #3b2413); text-shadow: none; }
+  html.rpg .side { background: #24150a; border-color: #5a3a1e; } html.rpg .side h4 { color: #ffd76a; }
+  html.rpg .tree div:hover { background: #3b2413; } html.rpg .tree div.on { background: #9a6422; color: #ffd76a; text-shadow: none; }
+  html.rpg .main { background-color: #2a180c; background-image: radial-gradient(#5a3a1e 1px, transparent 1.2px); }
+  html.rpg .it:hover { background: #3b2413; } html.rpg .it.on { background: #5a3a1e; border-color: #f2c35b; border-radius: 3px; } html.rpg .it.on .nm { color: #ffd76a; }
+  html.rpg .ck.y { background: #f2c35b; box-shadow: none; } html.rpg .ck.y::after { content: '✓'; color: #1a0e05; text-shadow: none; }
+  html.rpg .ls th { background: #3b2413; color: #ffd76a; border-color: #9a6422; } html.rpg .ls tbody tr:hover { background: #3b2413; } html.rpg .ls tr.on { background: #5a3a1e; }
+  html.rpg .tag { background: #3b2413; border-color: #9a6422; }
+  html.rpg .bar i { background: repeating-linear-gradient(-45deg, #f2c35b 0 4px, #c08a2e 4px 8px); }
+  html.rpg .dlg { background: rgba(26,14,5,.6); } html.rpg .dlg .box, html.rpg .ctx { background: #2a180c; border: 3px solid #f2c35b; box-shadow: 0 0 0 2px #1a0e05; border-radius: 4px; }
+  html.rpg .ctx div:hover { background: #5a3a1e; color: #ffd76a; }
+  html.rpg .peek .pbody { background: #f6e6c2; color: #4a2e1a; }
+  html.rpg .spark { color: #f2c35b; }
   html.dark .peek .pbody { background: color-mix(in srgb, var(--bg) 85%, #000); }
   .peek .pbody::-webkit-scrollbar { width: 12px; } .peek .pbody::-webkit-scrollbar-thumb { background: var(--a2); border: 2px solid var(--frame); border-radius: 6px; } .peek .pbody::-webkit-scrollbar-track { background: var(--soft); }
   .plinks { flex: none; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; padding: 5px 7px; background: linear-gradient(180deg, var(--soft), var(--bg)); border-bottom: 1.5px solid color-mix(in srgb, var(--frame) 40%, transparent); }
@@ -223,7 +246,9 @@
     lemon: ['#eab930', '#fff0b8', '#fffbea', '#5a4612'], chrome: ['#8c8c9a', '#e4e4ea', '#f7f7f9', '#2a2a33'],
     midnight: ['#ff7eb9', '#4a2c52', '#231a2a', '#f6e7f0'],
   };
-  let pal = THEMES[P('theme', 'bubblegum')] || THEMES.bubblegum;
+  const RPG = P('skin') === 'rpg'; if (RPG) document.documentElement.classList.add('rpg');
+  THEMES.rpg = ['#f2c35b', '#9a6422', '#2a180c', '#fbeccb'];
+  let pal = THEMES[RPG ? 'rpg' : P('theme', 'bubblegum')] || THEMES.bubblegum;
   const col = P('col').split(',').map((h) => h.trim().replace(/^#?/, '#')).filter((h) => /^#[0-9a-f]{3,8}$/i.test(h));
   if (col.length >= 3) pal = [col[0], col[1], col[2], col[3] || pal[3]];
   const R = document.documentElement.style;

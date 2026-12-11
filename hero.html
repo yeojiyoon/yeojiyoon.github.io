@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HERO · Fantasy Diary</title>
+<!-- 판타지 RPG 다이어리 위젯 (금갈색 대화창 스타일)
+     mode=status|npc|tarot|quest|badge|diary
+     hero=영웅DB  quest=퀘스트DB  diary=일지DB  inv=인벤토리DB  t=API키  edit=1  demo=1
+     theme=gold|parchment|night  font=galmuri|neodgm  proxy=워커주소 -->
+<style>
+  :root { --f1: #f2c35b; --f2: #9a6422; --wood: #3b2413; --wood2: #24150a; --ink: #fbeccb; --dim: #c9a77a; --acc: #ffd76a; --hp: #e2574c; --mp: #4f9be8; --ex: #f2c35b; --panel: rgba(255,236,190,.06); --font: 'Galmuri11', system-ui, sans-serif; }
+  html.parchment { --wood: #f6e6c2; --wood2: #ecd3a0; --ink: #4a2e1a; --dim: #8a6a45; --panel: rgba(120,70,20,.07); --acc: #a8641c; }
+  html.night { --f1: #c9b6ff; --f2: #5a4a9a; --wood: #1e1a3a; --wood2: #120f26; --ink: #efeaff; --dim: #a79fd0; --acc: #ffd76a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: transparent; }
+  body { padding: 6px; font-family: var(--font); color: var(--ink); font-size: 12px; -webkit-font-smoothing: none; image-rendering: pixelated; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .win { height: 100%; position: relative; display: flex; flex-direction: column; background: linear-gradient(180deg, var(--wood), var(--wood2)); border: 3px solid var(--f1); outline: 3px solid #1a0e05; box-shadow: inset 0 0 0 2px var(--f2), inset 0 0 0 4px #1a0e0544, 4px 4px 0 3px rgba(0,0,0,.35); border-radius: 6px; overflow: hidden; margin: 3px; height: calc(100% - 6px); }
+  .win::before, .win::after { content: ''; position: absolute; width: 8px; height: 8px; background: var(--f1); box-shadow: 0 0 0 2px #1a0e05; z-index: 3; }
+  .win::before { left: 3px; top: 3px; } .win::after { right: 3px; top: 3px; }
+  .hd { flex: none; display: flex; align-items: center; gap: 7px; padding: 8px 12px 6px; color: var(--acc); letter-spacing: .5px; border-bottom: 2px solid color-mix(in srgb, var(--f2) 70%, transparent); }
+  .hd b { font-weight: normal; flex: 1; }
+  .hd .sub { color: var(--dim); font-size: 10.5px; }
+  .bd { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; position: relative; }
+  .bd::-webkit-scrollbar { width: 8px; } .bd::-webkit-scrollbar-thumb { background: var(--f2); }
+  .px { flex: none; }
+  .gbtn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 2px solid var(--f1); background: linear-gradient(180deg, color-mix(in srgb, var(--f2) 50%, var(--wood)), var(--wood2)); color: var(--ink); cursor: pointer; border-radius: 3px; box-shadow: 0 2px 0 #1a0e05; }
+  .gbtn:hover { color: var(--acc); }
+  .gbtn:active { transform: translateY(2px); box-shadow: none; }
+  .gbtn:disabled { opacity: .45; pointer-events: none; }
+  .bar { position: relative; height: 10px; border: 2px solid #1a0e05; background: #1a0e05; box-shadow: 0 0 0 1px var(--f2); }
+  .bar i { display: block; height: 100%; background: var(--c, var(--ex)); box-shadow: inset 0 2px 0 rgba(255,255,255,.35); transition: width .6s; }
+  .lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin: 6px 0 2px; }
+  .lbl b { font-weight: normal; color: var(--ink); }
+  /* status */
+  .st { display: grid; grid-template-columns: 108px 1fr; gap: 12px; }
+  .por { border: 2px solid var(--f1); box-shadow: inset 0 0 0 2px #1a0e05, 0 0 0 2px #1a0e05; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--f1) 25%, transparent), transparent 70%), var(--panel); height: 108px; display: grid; place-items: center; overflow: hidden; position: relative; }
+  .por img, .por canvas { width: 100%; height: 100%; object-fit: cover; }
+  .por canvas { image-rendering: pixelated; }
+  .por .bob { animation: bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+  .nm { margin-top: 6px; text-align: center; color: var(--acc); }
+  .cls { text-align: center; font-size: 10.5px; color: var(--dim); }
+  .lvrow { display: flex; align-items: baseline; gap: 8px; }
+  .lvrow .lv { font-size: 20px; color: var(--acc); text-shadow: 2px 2px 0 #1a0e05; }
+  .lvrow .tt { color: var(--dim); font-size: 11px; }
+  .two { display: grid; grid-template-columns: 1fr 170px; gap: 14px; align-items: center; margin-top: 6px; } .two .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px 10px; font-size: 11px; }
+  .kv span { white-space: nowrap; display: flex; justify-content: space-between; gap: 4px; border-bottom: 1px dotted color-mix(in srgb, var(--f2) 60%, transparent); padding: 2px 0; }
+  .kv b { font-weight: normal; color: var(--acc); }
+  .radar text { font-family: var(--font); font-size: 9px; fill: var(--ink); }
+  @media (max-width: 420px) { .st { grid-template-columns: 1fr; } .por { height: 120px; } .two { grid-template-columns: 1fr; } }
+  /* npc dialog */
+  .npc { display: flex; gap: 10px; align-items: flex-start; }
+  .npc .face { flex: none; width: 72px; height: 72px; border: 2px solid var(--f1); box-shadow: 0 0 0 2px #1a0e05; background: var(--panel); display: grid; place-items: center; }
+  .npc .who { color: var(--acc); margin-bottom: 4px; }
+  .say { min-height: 64px; line-height: 1.75; white-space: pre-wrap; }
+  .say .cur { display: inline-block; animation: blink .6s steps(2) infinite; color: var(--acc); }
+  @keyframes blink { 50% { opacity: 0; } }
+  .opts { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+  .opt { text-align: left; background: none; border: 0; padding: 4px 4px 4px 16px; cursor: pointer; position: relative; color: var(--ink); }
+  .opt:hover, .opt:focus { color: var(--acc); outline: none; }
+  .opt:hover::before, .opt:focus::before { content: '▶'; position: absolute; left: 2px; color: var(--acc); font-size: 10px; top: 5px; }
+  /* tarot */
+  .tarot { display: flex; gap: 14px; align-items: center; }
+  .card { flex: none; width: 104px; height: 164px; perspective: 600px; cursor: pointer; }
+  .card .in { position: relative; width: 100%; height: 100%; transition: transform .7s; transform-style: preserve-3d; }
+  .card.open .in { transform: rotateY(180deg); }
+  .card .f, .card .b { position: absolute; inset: 0; backface-visibility: hidden; border: 3px solid var(--f1); box-shadow: 0 0 0 2px #1a0e05, 3px 3px 0 2px rgba(0,0,0,.3); border-radius: 6px; }
+  .card .b { background: repeating-linear-gradient(45deg, #3a1f52 0 6px, #2a1540 6px 12px); display: grid; place-items: center; }
+  .card .b::after { content: ''; position: absolute; inset: 6px; border: 1px solid var(--f1); border-radius: 3px; }
+  .card .f { transform: rotateY(180deg); background: linear-gradient(180deg, #fff3d4, #f0d9a8); color: #4a2e1a; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 7px 4px; text-align: center; }
+  .card .f.rev .art { transform: rotate(180deg); }
+  .card .f .num { font-size: 11px; color: #9a6422; }
+  .card .f .cn { font-size: 11px; }
+  .tinfo { flex: 1; min-width: 0; line-height: 1.7; }
+  .tinfo .tn { color: var(--acc); font-size: 14px; }
+  .tinfo .ud { font-size: 10.5px; color: var(--dim); }
+  .tinfo .luck { margin-top: 6px; display: flex; gap: 3px; align-items: center; font-size: 11px; }
+  /* list */
+  .grp { margin-bottom: 8px; }
+  .grp h5 { margin: 0 0 3px; font-weight: normal; color: var(--acc); font-size: 11.5px; display: flex; gap: 6px; align-items: center; }
+  .grp h5 span { margin-left: auto; color: var(--dim); font-size: 10.5px; }
+  .q { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-bottom: 1px dotted color-mix(in srgb, var(--f2) 55%, transparent); }
+  .q .ck { width: 16px; height: 16px; border: 2px solid var(--f1); background: #1a0e05; cursor: pointer; display: grid; place-items: center; flex: none; }
+  .q.done .ck { background: var(--f1); }
+  .q .t { flex: 1; min-width: 0; word-break: break-all; }
+  .q.done .t { color: var(--dim); text-decoration: line-through; }
+  .q .rw { font-size: 10px; color: var(--acc); flex: none; }
+  .q .dd { font-size: 10px; color: var(--dim); flex: none; }
+  .row { display: flex; gap: 5px; margin-top: 8px; }
+  .row input, .row select, .row textarea { min-width: 0; height: 28px; padding: 0 7px; border: 2px solid var(--f2); background: #1a0e05aa; color: var(--ink); }
+  html.parchment .row input, html.parchment .row select, html.parchment .row textarea { background: #fff8e6; }
+  .row input { flex: 1; }
+  .empty { color: var(--dim); text-align: center; padding: 18px 6px; }
+  /* badges */
+  .bdg { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .bg { text-align: center; padding: 7px 3px 5px; border: 2px solid var(--f2); background: var(--panel); }
+  .bg.on { border-color: var(--f1); background: color-mix(in srgb, var(--f1) 14%, transparent); }
+  .bg.off { opacity: .4; filter: grayscale(1); }
+  .bg .px { display: block; margin: 0 auto 4px; }
+  .bg b { display: block; font-weight: normal; font-size: 11px; color: var(--acc); }
+  .bg small { font-size: 9.5px; color: var(--dim); }
+  /* diary */
+  .ent { padding: 6px 4px; border-bottom: 1px dotted color-mix(in srgb, var(--f2) 55%, transparent); display: flex; gap: 8px; align-items: center; }
+  .ent .d { color: var(--dim); font-size: 10.5px; flex: none; width: 42px; }
+  .ent .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ent a { color: inherit; text-decoration: none; }
+  /* fx */
+  .pop { position: absolute; left: 50%; top: 45%; z-index: 9; transform: translate(-50%, -50%); padding: 10px 18px; background: linear-gradient(180deg, var(--wood), var(--wood2)); border: 3px solid var(--f1); outline: 3px solid #1a0e05; color: var(--acc); text-align: center; white-space: nowrap; animation: pop 1.8s ease forwards; pointer-events: none; }
+  .pop b { display: block; font-weight: normal; font-size: 18px; text-shadow: 2px 2px 0 #1a0e05; }
+  .pop small { color: var(--ink); }
+  @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%); } }
+  .spark { position: absolute; z-index: 8; pointer-events: none; color: var(--acc); animation: fly .9s ease-out forwards; }
+  @keyframes fly { to { transform: translate(var(--dx), var(--dy)) scale(.4); opacity: 0; } }
+  .err { margin: 12px; padding: 10px; border: 2px solid var(--hp); color: var(--ink); line-height: 1.6; }
+  .loading { padding: 30px; text-align: center; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="win" id="win"><div class="hd" id="hd"></div><div class="bd" id="bd"><div class="loading">LOADING…</div></div></div>
+<script>
+(() => {
+  const QS = new URLSearchParams(location.search), HS = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const P = (k, d = '') => (HS.has(k) ? HS.get(k) : QS.has(k) ? QS.get(k) : d);
+  const HOSTED = !/githack\.com$|^localhost$|^127\./.test(location.hostname) || P('hosted') === '1';
+  const PROXY = (P('proxy') || (HOSTED ? location.origin + '/api' : '')).replace(/\/+$/, '');
+  const TOKEN = P('t');
+  const id32 = (v) => ((v || '').match(/[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [''])[0].replace(/-/g, '');
+  const DB = { hero: id32(P('hero')), quest: id32(P('quest')), diary: id32(P('diary')), inv: id32(P('inv')) };
+  const DEMO = P('demo') === '1' || !PROXY || !DB.hero;
+  const EDIT = DEMO || P('edit') === '1';
+  const MODE = P('mode', 'status');
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  if (P('theme') === 'parchment') document.documentElement.classList.add('parchment');
+  if (P('theme') === 'night') document.documentElement.classList.add('night');
+  const FONTS = { galmuri: ["'Galmuri11'", 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css'], neodgm: ["'Neo둥근모'", 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css'] };
+  const F = FONTS[P('font', 'galmuri')] || FONTS.galmuri; const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = F[1]; document.head.appendChild(lk);
+  document.documentElement.style.setProperty('--font', `${F[0]}, 'Galmuri11', system-ui, sans-serif`);
+
+  // ---------- pixel sprites ----------
+  const SPR = {
+    knight: ['....kkkkkkkk....', '...kggggggggk...', '..kggkkkkkkggk..', '..kgkssssssgk...', '..kgksksskskgk..', '..kgkssssssgk...', '..kggkkkkkkggk..', '...kggggggggk...', '..kbbbbbbbbbbk..', '.kbbybbbbbbybbk.', '.kbbbbbbbbbbbbk.', '.kbbbbbbbbbbbbk.', '..kbbbbkkbbbbk..', '..kggk....kggk..', '..kkkk....kkkk..'],
+    mage: ['.......kk.......', '......kddk......', '.....kddddk.....', '....kddyyddk....', '...kddddddddk...', '.kkkkkkkkkkkkkk.', '..khhhhhhhhhhk..', '..khsssssssshk..', '..khsksssskshk..', '..khsssssssshk..', '..khspssssspshk.', '...khsskksshk...', '....kssssssk....', '...kddddddddk...', '..kddkddddkddk..', '..kkk.kkkk.kkk..'],
+    archer: ['.....kkkkkk.....', '....kgggggggk...', '...kggggggggkk..', '...kgssssssgk.k.', '..kgsksssksgk.k.', '...kssssssssk.k.', '...kspsssspsk.k.', '....ksskksk..k..', '.....kssssk..k..', '...kggggggggk.k.', '..kgggyggggggkk.', '..kggggggggggk..', '...kggggggggk...', '...khhk..khhk...', '...kkkk..kkkk...'],
+    cat: ['..k.........k...', '.kak.......kak..', '.kaak.....kaak..', '.kaaakkkkkaaak..', 'kaaaaaaaaaaaaak.', 'kaaaaaaaaaaaaak.', 'kaakkaaaaakkaak.', 'kaakkaaaaakkaak.', 'kappaaaaaaappak.', 'kaaaaakwkaaaaak.', '.kaaaaaaaaaaak..', '..kkaaaaaaakk...', '...kaaaaaaak....', '...kaakkkaak....', '...kkk...kkk....'],
+    bunny: ['....kk....kk....', '...kwwk..kwwk...', '...kwpk..kpwk...', '...kwpk..kpwk...', '...kwwk..kwwk...', '..kkwwkkkkwwkk..', '.kwwwwwwwwwwwwk.', 'kwwwwwwwwwwwwwwk', 'kwwkwwwwwwwkwwwk', 'kwwkwwwwwwwkwwwk', 'kwpwwwwkkwwwwpwk', 'kwwwwwwwwwwwwwwk', '.kwwwwwwwwwwwwk.', '..kkwwwwwwwwkk..', '...kwwkkkkwwk...', '...kkk....kkk...'],
+    owl: ['..k..........k..', '..kk........kk..', '..khkkkkkkkkhk..', '.khhhhhhhhhhhhk.', 'khwwwhhhhhhwwwhk', 'kwwkwwhhhhwwkwwk', 'kwwkwwhhhhwwkwwk', 'khwwwhhyyhhwwwhk', '.khhhhhyyhhhhhk.', '.khhssshhssshhk.', '.khsssssssssshk.', '.khsssssssssshk.', '..khsssssssshk..', '...khhhhhhhhk...', '...kyyk..kyyk...', '...kkkk..kkkk...'],
+  };
+  const SC = { k: '#1a0e05', g: '#c6c3cf', s: '#ffe3cf', y: '#f2c35b', b: '#4f7fd8', d: '#7b4bb3', h: '#8a5a34', p: '#ff9fcf', w: '#ffffff', a: '#e8a05a' };
+  function spr(name, s = 5) {
+    const m = SPR[name] || SPR.knight; let r = '';
+    m.forEach((row, y) => { let x = 0; while (x < row.length) { const ch = row[x]; if (ch === '.') { x++; continue; } let e = x; while (row[e + 1] === ch) e++; r += `<rect x="${x}" y="${y}" width="${e - x + 1}" height="1" fill="${SC[ch]}"/>`; x = e + 1; } });
+    return `<svg class="px" viewBox="0 0 16 16" width="${16 * s}" height="${16 * s}" shape-rendering="crispEdges">${r}</svg>`;
+  }
+  const ICO = {
+    sword: ['.......#', '......##', '.....##.', '#...##..', '.#.##...', '..##....', '.#.#....', '#...#...'],
+    scroll: ['.######.', '#.####.#', '.#....#.', '.#.##.#.', '.#....#.', '.#.##.#.', '#.####.#', '.######.'],
+    star: ['...##...', '...##...', '########', '.######.', '..####..', '.##..##.', '.#....#.', '........'],
+    heart: ['.##..##.', '########', '########', '########', '.######.', '..####..', '...##...', '........'],
+    crown: ['#..##..#', '##.##.##', '########', '########', '#.#..#.#', '########', '........', '........'],
+    book: ['.##..##.', '#..##..#', '#.#..#.#', '#..##..#', '#.#..#.#', '#..##..#', '.######.', '........'],
+    chest: ['.######.', '#......#', '########', '#..##..#', '########', '#......#', '########', '........'],
+    moon: ['..###...', '.##.....', '##......', '##......', '##.....#', '.##...##', '..####..', '........'],
+    shield: ['########', '#.###..#', '#.###..#', '#..###.#', '.#.###.#', '.#....#.', '..#..#..', '...##...'],
+    check: ['.......#', '......##', '#....##.', '##..##..', '.####...', '..##....', '........', '........'],
+    coin: ['..####..', '.#....#.', '#..##..#', '#.#....#', '#..##..#', '.#....#.', '..####..', '........'],
+    plus: ['...##...', '...##...', '...##...', '########', '########', '...##...', '...##...', '...##...'],
+    card: ['.######.', '.#....#.', '.#.##.#.', '.#####..', '.#.##.#.', '.#....#.', '.######.', '........'],
+    potion: ['..####..', '...##...', '..#..#..', '.#....#.', '#.####.#', '#######.', '.######.', '........'],
+    pen: ['......##', '.....###', '....###.', '...###..', '..###...', '.###....', '##......', '#.......'],
+  };
+  const ico = (n, s = 2, c = 'var(--acc)') => { const m = ICO[n] || ICO.star; let r = ''; m.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') r += `<rect x="${x}" y="${y}" width="1" height="1"/>`; })); return `<svg class="px" viewBox="0 0 8 8" width="${8 * s}" height="${8 * s}" fill="${c}" shape-rendering="crispEdges">${r}</svg>`; };
+
+  // ---------- notion ----------
+  async function api(method, p, body) {
+    const h = { 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json' }; if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
+    let res; try { res = await fetch(PROXY + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); } catch (e) { throw Object.assign(new Error('서버에 연결하지 못했어요.'), { net: 1 }); }
+    const j = await res.json().catch(() => ({})); if (!res.ok) throw Object.assign(new Error(j.message || res.status), { status: res.status }); return j;
+  }
+  const plain = (a) => (a || []).map((t) => t.plain_text).join('');
+  async function ds(db) { let id = db; try { const d = await api('GET', '/v1/databases/' + db); id = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || db; } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; } const s = await api('GET', '/v1/data_sources/' + id); return { id, props: s.properties || {} }; }
+  async function rows(dsId, sorts) { const out = []; let cur; for (let i = 0; i < 10; i++) { const r = await api('POST', `/v1/data_sources/${dsId}/query`, Object.assign({ page_size: 100 }, sorts ? { sorts } : {}, cur ? { start_cursor: cur } : {})); out.push(...(r.results || []).filter((x) => x.object === 'page' && !x.in_trash)); if (!r.has_more) break; cur = r.next_cursor; } return out; }
+  const pk = (props, type, re) => Object.keys(props).find((k) => props[k].type === type && (!re || re.test(k))) || (re ? Object.keys(props).find((k) => props[k].type === type) : undefined);
+  const val = (p) => { if (!p) return ''; switch (p.type) { case 'title': return plain(p.title); case 'rich_text': return plain(p.rich_text); case 'number': return p.number; case 'select': return p.select ? p.select.name : ''; case 'checkbox': return p.checkbox; case 'date': return p.date ? p.date.start : ''; case 'multi_select': return p.multi_select.map((x) => x.name); case 'files': { const f = p.files[0]; return f ? (f.file ? f.file.url : f.external ? f.external.url : '') : ''; } default: return ''; } };
+
+  // ---------- game rules ----------
+  const need = (lv) => 50 + 25 * lv;
+  const levelOf = (exp) => { let lv = 1, left = exp; while (left >= need(lv) && lv < 99) { left -= need(lv); lv++; } return { lv, cur: left, next: need(lv) }; };
+  const CLASSES = [[1, '견습 모험가'], [3, '떠돌이 검사'], [6, '길드 정회원'], [10, '숙련 기사'], [15, '마도 기사'], [20, '왕국 근위대장'], [30, '전설의 용사'], [45, '신화의 영웅']];
+  const rankOf = (lv) => CLASSES.filter(([l]) => lv >= l).pop()[1];
+  const dkey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const TAROT = [
+    ['0', '바보', 'star', '새 모험의 시작. 가볍게 첫 걸음을 떼 봐요.', '서두르면 길을 잃어요. 지도를 한 번 더 확인!'],
+    ['I', '마법사', 'pen', '필요한 재료는 이미 손에 있어요. 지금 시작하기 좋은 날.', '재주를 흩뜨리지 말고 하나에 집중해요.'],
+    ['II', '여사제', 'book', '조용히 읽고 정리하면 답이 보여요.', '직감을 무시하지 마세요. 마음이 아는 쪽이 있어요.'],
+    ['III', '여황제', 'heart', '돌봄과 풍요의 날. 나에게도 상을 줘요.', '너무 많이 끌어안았어요. 조금 내려놓기.'],
+    ['IV', '황제', 'crown', '계획을 세우고 질서를 잡으면 일이 술술.', '고집보다 유연함이 이기는 날이에요.'],
+    ['V', '교황', 'scroll', '선배나 스승의 조언이 열쇠가 돼요.', '정해진 길만 고집하지 말고 새 방법도 시도.'],
+    ['VI', '연인', 'heart', '마음이 맞는 동료와 함께하면 두 배의 힘.', '선택을 미루면 기회가 지나가요.'],
+    ['VII', '전차', 'shield', '밀고 나가면 이겨요. 오늘은 돌격!', '속도보다 방향. 잠깐 멈춰 점검해요.'],
+    ['VIII', '힘', 'heart', '부드러운 끈기가 큰 벽도 넘어요.', '지쳤다면 쉬는 것도 용기예요.'],
+    ['IX', '은둔자', 'moon', '혼자만의 시간에 좋은 아이디어가 떠올라요.', '너무 숨지 말고 도움을 요청해요.'],
+    ['X', '운명의 수레바퀴', 'coin', '흐름이 바뀌는 날. 행운이 굴러와요.', '안 풀리는 건 잠깐. 바퀴는 다시 돌아요.'],
+    ['XI', '정의', 'sword', '공정하게 정리하면 결과도 깔끔해요.', '미뤄둔 일의 대가가 와요. 오늘 처리!'],
+    ['XII', '매달린 사람', 'moon', '관점을 바꾸면 막힌 퀘스트가 풀려요.', '버티기만 하지 말고 놓아줄 것도 정해요.'],
+    ['XIII', '죽음', 'scroll', '끝은 새 챕터의 시작. 정리하기 좋은 날.', '변화를 두려워 말아요. 묵은 짐 버리기.'],
+    ['XIV', '절제', 'potion', '균형이 최고의 버프. 물 한 잔과 휴식.', '과식·과로 주의! 페이스 조절.'],
+    ['XV', '악마', 'chest', '유혹을 알아차리면 이미 반은 이긴 것.', '나쁜 습관 하나를 끊을 기회예요.'],
+    ['XVI', '탑', 'shield', '예상 밖 사건도 기회로 바꿀 수 있어요.', '무너진 자리에 더 튼튼한 성을 지어요.'],
+    ['XVII', '별', 'star', '희망과 영감이 반짝이는 날.', '작은 빛도 빛이에요. 포기하지 말기.'],
+    ['XVIII', '달', 'moon', '모호한 건 메모로 남겨 두면 길이 보여요.', '불안은 안개일 뿐. 한 걸음씩.'],
+    ['XIX', '태양', 'star', '모든 게 밝아요! 자신감 버프 MAX.', '너무 들뜨지 말고 마무리까지 챙겨요.'],
+    ['XX', '심판', 'scroll', '지난 노력이 보상받는 날.', '스스로를 너무 엄하게 심판하지 마요.'],
+    ['XXI', '세계', 'crown', '한 챕터 완성! 축하 파티를 열어요.', '거의 다 왔어요. 마지막 조각을 찾기.'],
+  ];
+  const tarotOf = (seed) => { const h = hash(dkey() + '|' + seed); const i = h % 22, rev = (h >> 8) % 3 === 0; return { i, rev, luck: rev ? 1 + ((h >> 12) % 3) : 3 + ((h >> 12) % 3) }; };
+
+  let G;
+  async function load() {
+    if (DEMO) return demo();
+    const H = await ds(DB.hero), hr = (await rows(H.id))[0]; const hp = hr ? hr.properties : {};
+    const g = (k) => val(hp[k]);
+    const hero = { id: hr && hr.id, props: H.props, name: val(hp[pk(H.props, 'title')]) || '이름 없는 용사', cls: g('직업') || '', title: g('칭호') || '', por: ({ 기사: 'knight', 마법사: 'mage', 궁수: 'archer', 고양이: 'cat', 토끼: 'bunny' })[g('초상화')] || 'knight', img: g('프로필 사진') || '', fx: ({ 도트: 'pixel', 그대로: 'plain' })[g('사진 효과')] || 'plain', days: +g('출석일') || 0, streak: +g('연속 출석') || 0, last: g('마지막 출석') || '', gold: 0 };
+    let quests = [], qinfo = {};
+    if (DB.quest) { const Q = await ds(DB.quest); const done = pk(Q.props, 'checkbox', /완료|clear|done/i), kind = pk(Q.props, 'select', /종류|분류|type/i), due = pk(Q.props, 'date'), rw = pk(Q.props, 'number', /보상|exp/i), tt = pk(Q.props, 'title'); qinfo = { id: Q.id, done, kind, tt }; quests = (await rows(Q.id)).map((r) => ({ id: r.id, t: val(r.properties[tt]), done: !!val(r.properties[done]), kind: val(r.properties[kind]) || '퀘스트', due: val(r.properties[due]), rw: +val(r.properties[rw]) || 10, et: r.last_edited_time })); }
+    let diary = [], dinfo = {};
+    if (DB.diary) { const D = await ds(DB.diary); const tt = pk(D.props, 'title'), dt = pk(D.props, 'date'), mood = pk(D.props, 'select'); dinfo = { id: D.id, tt, dt, mood }; diary = (await rows(D.id)).map((r) => ({ id: r.id, url: r.url, t: val(r.properties[tt]), d: val(r.properties[dt]) || r.created_time.slice(0, 10), mood: val(r.properties[mood]) })).sort((a, b) => (b.d > a.d ? 1 : -1)); }
+    let inv = 0; if (DB.inv) { try { const I = await ds(DB.inv); inv = (await rows(I.id)).length; } catch (e) {} }
+    return { hero, quests, qinfo, diary, dinfo, inv };
+  }
+  function demo() {
+    let st = {}; try { st = JSON.parse(localStorage.getItem('pd-hero-demo') || '{}'); } catch (e) {}
+    const qs = st.quests || [['마을 촌장에게 인사하기', '메인', 1], ['던전 지도 펼쳐보기', '메인', 1], ['첫 번째 보스 공략 조사', '메인', 0], ['물약 재료 모으기', '서브', 1], ['대장간 방문', '서브', 0], ['아침 스트레칭', '일일', 1], ['물 2L 마시기', '일일', 0], ['모험 일지 쓰기', '일일', 0]].map(([t, k, d], i) => ({ id: 'q' + i, t, kind: k, done: !!d, rw: k === '메인' ? 30 : 10, due: '' }));
+    return { demo: 1, hero: Object.assign({ name: '루나', cls: '마법사', title: '별을 읽는 자', por: P('por', 'mage'), img: P('img'), fx: P('fx', 'plain'), days: 12, streak: 4, last: '' }, st.hero || {}), quests: qs, qinfo: {}, diary: st.diary || [{ id: 'd1', t: '슬라임 숲 탐험 완료', d: '2026-12-10', mood: '맑음' }, { id: 'd2', t: '길드에서 새 동료를 만났다', d: '2026-12-08', mood: '무지개' }, { id: 'd3', t: '비 오는 날의 연구', d: '2026-12-05', mood: '비' }], dinfo: {}, inv: 14 };
+  }
+  const saveDemo = () => { try { localStorage.setItem('pd-hero-demo', JSON.stringify({ hero: G.hero, quests: G.quests, diary: G.diary })); } catch (e) {} };
+  function stats() {
+    const qd = G.quests.filter((q) => q.done), exp = qd.reduce((s, q) => s + q.rw, 0) + G.diary.length * 15 + G.inv * 5 + G.hero.days * 5;
+    const L = levelOf(exp), t = tarotOf(G.hero.name);
+    const cap = (v) => Math.max(1, Math.min(99, Math.round(v)));
+    const kinds = (k) => qd.filter((q) => q.kind === k).length;
+    return { exp, ...L, gold: qd.length * 12 + G.diary.length * 8 + G.hero.days * 3, qd: qd.length, qt: G.quests.length, tarot: t,
+      S: { STR: cap(5 + kinds('메인') * 3 + qd.length + L.lv), INT: cap(5 + G.diary.length * 2 + G.inv + L.lv), DEX: cap(5 + G.hero.streak * 4 + kinds('일일') * 2 + L.lv), VIT: cap(5 + G.hero.days * 2 + L.lv), LUK: cap(5 + t.luck * 6 + L.lv) } };
+  }
+
+  // ---------- views ----------
+  const head = (ic, t, sub = '') => ($('hd').innerHTML = `${ico(ic)}<b>${esc(t)}</b><span class="sub">${esc(sub)}</span>`);
+  function portrait(h) {
+    if (h.img) return h.fx === 'pixel' ? `<canvas width="32" height="32" data-src="${esc(h.img)}"></canvas>` : `<img src="${esc(h.img)}" alt="" referrerpolicy="no-referrer">`;
+    return `<div class="bob">${spr(h.por, 5)}</div>`;
+  }
+  function pixelate() { document.querySelectorAll('canvas[data-src]').forEach((c) => { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => { const s = Math.min(im.width, im.height); c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 32, 32); }; im.src = c.dataset.src; }); }
+  function radar(S) {
+    const K = Object.keys(S), cx = 75, cy = 72, R = 50, pt = (i, r) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+    const ring = (f) => K.map((_, i) => pt(i, R * f).join(',')).join(' ');
+    const mx = Math.max(30, ...Object.values(S));
+    const poly = K.map((k, i) => pt(i, (R * S[k]) / mx).map((v) => Math.round(v)).join(',')).join(' ');
+    return `<svg class="radar" viewBox="-22 0 194 150" width="170" height="132">${[1, 0.66, 0.33].map((f) => `<polygon points="${ring(f)}" fill="none" stroke="var(--f2)" stroke-width="1"/>`).join('')}${K.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" stroke="var(--f2)" stroke-width="1"/>`).join('')}<polygon points="${poly}" fill="color-mix(in srgb, var(--f1) 45%, transparent)" stroke="var(--acc)" stroke-width="2" stroke-linejoin="miter"/>${K.map((k, i) => { const [x, y] = pt(i, R); return `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="var(--acc)"/>`; }).join('')}${K.map((k, i) => { const [x, y] = pt(i, R + 14); return `<text x="${x}" y="${y + 3}" text-anchor="middle">${k} ${S[k]}</text>`; }).join('')}</svg>`;
+  }
+  function vStatus() {
+    const s = stats(), h = G.hero; head('crown', 'STATUS', rankOf(s.lv));
+    return `<div class="st"><div><div class="por">${portrait(h)}</div><div class="nm">${esc(h.name)}</div><div class="cls">${esc(h.cls || rankOf(s.lv))}</div></div>
+      <div><div class="lvrow"><span class="lv">Lv.${s.lv}</span><span class="tt">${h.title ? '「' + esc(h.title) + '」' : ''}</span></div>
+      <div class="lbl"><span>HP</span><b>${Math.min(100, 50 + s.qd * 5)}/100</b></div><div class="bar" style="--c:var(--hp)"><i style="width:${Math.min(100, 50 + s.qd * 5)}%"></i></div>
+      <div class="lbl"><span>MP</span><b>${s.qd}/${s.qt}</b></div><div class="bar" style="--c:var(--mp)"><i style="width:${s.qt ? (s.qd / s.qt) * 100 : 0}%"></i></div>
+      <div class="lbl"><span>EXP</span><b>${s.cur}/${s.next}</b></div><div class="bar"><i style="width:${(s.cur / s.next) * 100}%"></i></div></div></div>
+      <div class="two"><div class="kv"><span>GOLD<b>${s.gold}</b></span><span>출석<b>${h.days}일</b></span><span>연속<b>${h.streak}일</b></span><span>퀘스트<b>${s.qd}</b></span><span>일지<b>${G.diary.length}</b></span><span>아이템<b>${G.inv}</b></span></div>${radar(s.S)}</div>`;
+  }
+  // npc
+  let npcStep = null;
+  const NPC = { name: P('npc', '부엉 길드장'), face: 'owl' };
+  function greet() {
+    const hr = new Date().getHours(), s = stats(), left = G.quests.filter((q) => !q.done).length, h = G.hero;
+    const tm = hr < 6 ? '이런 밤중에도 모험이라니, 대단하구먼.' : hr < 12 ? '좋은 아침일세, 용사여!' : hr < 18 ? '오후의 햇살이 좋구먼.' : '오늘 하루도 수고 많았네.';
+    const att = h.last === dkey() ? '오늘 출석은 이미 확인했네.' : '오늘 아직 출석 도장을 안 찍었구먼?';
+    return `${tm} ${esc(h.name)} 님.\n${att} 남은 퀘스트는 ${left}개일세.`;
+  }
+  const CHAT = ['전설의 검은 사실 매일 조금씩 휘두른 막대기였다는 소문이 있지.', '쉬는 것도 수련일세. 체력이 0이면 아무것도 못 하니.', '큰 보스는 작게 쪼개면 슬라임이나 다름없지.', '일지를 쓰는 용사는 같은 함정에 두 번 빠지지 않는다네.', '길드 게시판에 새 의뢰가 붙었더군. 한번 보게나.', '오늘 마신 물 한 잔이 내일의 포션이라네.', '인벤토리를 정리하면 숨은 보물이 나오기도 하지.', '자네, 레벨이 오르니 눈빛이 달라졌구먼!'];
+  function vNpc(text, opts) {
+    head('scroll', 'GUILD', NPC.name);
+    const o = opts || [['att', '출석 도장 찍기'], ['tarot', '오늘의 운세'], ['quest', '퀘스트 현황'], ['chat', '잡담하기']];
+    return `<div class="npc"><div class="face">${spr(NPC.face, 4)}</div><div style="flex:1;min-width:0"><div class="who">${esc(NPC.name)}</div><div class="say" id="say"></div></div></div><div class="opts" id="opts" style="visibility:hidden">${o.map(([k, l]) => `<button class="opt" data-o="${k}">${esc(l)}</button>`).join('')}</div>${type(text || greet())}`;
+  }
+  let typer;
+  function type(txt) {
+    clearInterval(typer); setTimeout(() => { const el = $('say'); if (!el) return; let i = 0; el.innerHTML = ''; typer = setInterval(() => { i++; el.innerHTML = esc(txt.slice(0, i)) + '<span class="cur">▼</span>'; if (i >= txt.length) { clearInterval(typer); const op = $('opts'); if (op) op.style.visibility = 'visible'; } }, 28); el.onclick = () => { clearInterval(typer); el.innerHTML = esc(txt) + '<span class="cur">▼</span>'; const op = $('opts'); if (op) op.style.visibility = 'visible'; }; }, 0);
+    return '';
+  }
+  function vTarot() {
+    const t = stats().tarot, c = TAROT[t.i], opened = (() => { try { return localStorage.getItem('pd-tarot') === dkey() + G.hero.name; } catch (e) { return false; } })();
+    head('card', 'FORTUNE', dkey().slice(5).replace('-', '.'));
+    return `<div class="tarot"><div class="card ${opened ? 'open' : ''}" id="card"><div class="in"><div class="b">${ico('star', 4, '#f2c35b')}</div><div class="f ${t.rev ? 'rev' : ''}"><span class="num">${c[0]}</span><span class="art">${ico(c[2], 6, '#9a6422')}</span><span class="cn">${esc(c[1])}</span></div></div></div>
+      <div class="tinfo">${opened ? `<div class="tn">${esc(c[1])}</div><div class="ud">${t.rev ? '역방향' : '정방향'}</div><div>${esc(t.rev ? c[4] : c[3])}</div><div class="luck">LUCK ${[1, 2, 3, 4, 5].map((n) => ico('star', 1.5, n <= t.luck ? 'var(--acc)' : 'var(--f2)')).join('')}</div>` : `<div class="tn">？？？</div><div class="ud">카드를 눌러 뒤집기</div>`}</div></div>`;
+  }
+  let showDone = false;
+  function vQuest() {
+    const order = ['메인', '서브', '일일']; const groups = {}; G.quests.forEach((q) => (groups[q.kind] = groups[q.kind] || []).push(q));
+    const ks = Object.keys(groups).sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
+    head('sword', 'QUEST LOG', `${G.quests.filter((q) => !q.done).length} 진행 중`);
+    let h = ks.map((k) => { const l = groups[k], d = l.filter((q) => q.done).length, show = l.filter((q) => showDone || !q.done); return `<div class="grp"><h5>${ico(k === '메인' ? 'crown' : k === '일일' ? 'moon' : 'star', 1.5)}${esc(k)}<span>${d}/${l.length}</span></h5>${show.map((q) => `<div class="q ${q.done ? 'done' : ''}"><span class="ck" data-q="${q.id}">${q.done ? ico('check', 1.5, '#1a0e05') : ''}</span><span class="t">${esc(q.t || '이름 없는 퀘스트')}</span>${q.due ? `<span class="dd">~${esc(q.due.slice(5))}</span>` : ''}<span class="rw">+${q.rw}</span></div>`).join('') || '<div class="q"><span class="t" style="color:var(--dim)">CLEAR!</span></div>'}</div>`; }).join('');
+    if (!ks.length) h = `<div class="empty">${ico('scroll', 4)}<br>NO QUEST</div>`;
+    h += `<div class="row"><button class="gbtn" data-a="done">${showDone ? '완료 숨김' : '완료 보기'}</button></div>`;
+    if (EDIT) h += `<div class="row"><select id="nk">${['메인', '서브', '일일'].map((k) => `<option>${k}</option>`).join('')}</select><input id="nt" placeholder="새 퀘스트"><button class="gbtn" data-a="newq">${ico('plus', 1.5)}수락</button></div>`;
+    return h;
+  }
+  const BADGES = [
+    ['sword', '첫 퀘스트', '퀘스트 1개', (s) => s.qd >= 1], ['sword', '의뢰 해결사', '퀘스트 20개', (s) => s.qd >= 20], ['crown', '길드 에이스', '퀘스트 100개', (s) => s.qd >= 100],
+    ['book', '기록하는 자', '일지 5편', () => G.diary.length >= 5], ['book', '연대기 작가', '일지 30편', () => G.diary.length >= 30], ['chest', '수집가', '아이템 10개', () => G.inv >= 10],
+    ['heart', '개근상', '출석 7일', () => G.hero.days >= 7], ['moon', '불굴', '연속 7일', () => G.hero.streak >= 7], ['star', 'Lv.10', '레벨 10', (s) => s.lv >= 10],
+    ['coin', '부자', '골드 1000', (s) => s.gold >= 1000], ['shield', '만능', '모든 능력치 20+', (s) => Object.values(s.S).every((v) => v >= 20)], ['card', '운명의 수레바퀴', 'LUCK 5 받기', (s) => s.tarot.luck >= 5],
+  ];
+  function vBadge() { const s = stats(), got = BADGES.filter((b) => b[3](s)).length; head('crown', 'ACHIEVEMENT', `${got}/${BADGES.length}`); return `<div class="bdg">${BADGES.map(([i, n, d, f]) => { const on = f(s); return `<div class="bg ${on ? 'on' : 'off'}">${ico(i, 3)}<b>${on ? esc(n) : '？？？'}</b><small>${esc(d)}</small></div>`; }).join('')}</div>`; }
+  const MOODS = ['맑음', '흐림', '비', '번개', '무지개'];
+  function vDiary() {
+    head('book', 'ADVENTURE LOG', `${G.diary.length}편`);
+    let h = G.diary.slice(0, 30).map((e) => `<div class="ent"><span class="d">${esc((e.d || '').slice(5).replace('-', '.'))}</span>${ico(({ 맑음: 'star', 흐림: 'moon', 비: 'potion', 번개: 'sword', 무지개: 'heart' })[e.mood] || 'pen', 1.5)}<span class="t">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.t || '무제')}</a>` : esc(e.t || '무제')}</span></div>`).join('') || `<div class="empty">${ico('book', 4)}<br>NO LOG</div>`;
+    if (EDIT) h += `<div class="row"><select id="dm">${MOODS.map((m) => `<option>${m}</option>`).join('')}</select><input id="dt" placeholder="오늘의 모험"><button class="gbtn" data-a="newd">${ico('pen', 1.5)}기록</button></div>`;
+    return h;
+  }
+  function render(extra) {
+    const v = { status: vStatus, npc: () => vNpc(extra && extra.say, extra && extra.opts), tarot: vTarot, quest: vQuest, badge: vBadge, diary: vDiary }[MODE] || vStatus;
+    $('bd').innerHTML = v(); pixelate();
+  }
+
+  // ---------- fx & sync ----------
+  function pop(big, small) { const t = document.createElement('div'); t.className = 'pop'; t.innerHTML = `<b>${big}</b><small>${small || ''}</small>`; $('win').appendChild(t); setTimeout(() => t.remove(), 1900); }
+  function sparks(x, y) { const W = $('win').getBoundingClientRect(); for (let i = 0; i < 10; i++) { const s = document.createElement('span'); s.className = 'spark'; s.textContent = '✦'; const a = (Math.PI * 2 * i) / 10; s.style.left = x - W.left + 'px'; s.style.top = y - W.top + 'px'; s.style.setProperty('--dx', Math.cos(a) * 44 + 'px'); s.style.setProperty('--dy', Math.sin(a) * 44 + 'px'); $('win').appendChild(s); setTimeout(() => s.remove(), 950); } }
+  function lvCheck(before) { const now = stats().lv; if (now > before) setTimeout(() => pop(`LEVEL UP! Lv.${now}`, rankOf(now)), 900); }
+  async function syncHero(extra = {}) {
+    if (G.demo) { saveDemo(); return; } if (!G.hero.id) return;
+    const s = stats(), pr = G.hero.props, body = {};
+    const set = (k, v) => { if (!pr[k]) return; const t = pr[k].type; if (t === 'number') body[k] = { number: v }; else if (t === 'rich_text') body[k] = { rich_text: [{ text: { content: String(v) } }] }; else if (t === 'date') body[k] = { date: { start: v } }; };
+    set('레벨', s.lv); set('EXP', s.exp); set('골드', s.gold); set('등급', rankOf(s.lv)); Object.entries(s.S).forEach(([k, v]) => set(k, v)); Object.entries(extra).forEach(([k, v]) => set(k, v));
+    try { await api('PATCH', '/v1/pages/' + G.hero.id, { properties: body }); } catch (e) {}
+  }
+  async function attend(e) {
+    const h = G.hero, y = dkey(new Date(Date.now() - 864e5));
+    if (h.last === dkey()) return '오늘은 이미 도장을 찍었네. 내일 또 오게나.';
+    const before = stats().lv; h.streak = h.last === y ? h.streak + 1 : 1; h.last = dkey(); h.days += 1;
+    if (e) sparks(e.clientX, e.clientY); pop('출석 완료!', `+5 EXP · 연속 ${h.streak}일`); lvCheck(before);
+    await syncHero({ 출석일: h.days, '연속 출석': h.streak, '마지막 출석': h.last });
+    return h.streak >= 7 ? `${h.streak}일 연속이라니! 자네의 끈기에 감탄했네.` : `좋아, 도장 꾹! 연속 ${h.streak}일째일세.`;
+  }
+
+  document.addEventListener('click', async (e) => {
+    const o = e.target.closest('[data-o]');
+    if (o) {
+      const k = o.dataset.o, back = [['back', '돌아가기']];
+      if (k === 'att') { const msg = await attend(e); render({ say: msg, opts: [['tarot', '오늘의 운세'], ['back', '돌아가기']] }); }
+      else if (k === 'tarot') { const t = stats().tarot, c = TAROT[t.i]; try { localStorage.setItem('pd-tarot', dkey() + G.hero.name); } catch (er) {} render({ say: `오늘 자네의 카드는… 「${c[1]}」 ${t.rev ? '역방향' : '정방향'}이로군.\n${t.rev ? c[4] : c[3]}`, opts: back }); }
+      else if (k === 'quest') { const l = G.quests.filter((q) => !q.done); render({ say: l.length ? `남은 의뢰는 ${l.length}개일세.\n` + l.slice(0, 3).map((q) => '· ' + q.t).join('\n') + (l.length > 3 ? `\n…외 ${l.length - 3}개` : '') : '모든 의뢰를 해결했구먼! 오늘은 푹 쉬게나.', opts: back }); }
+      else if (k === 'chat') { render({ say: CHAT[Math.floor(Math.random() * CHAT.length)], opts: [['chat', '더 이야기하기'], ['back', '돌아가기']] }); }
+      else render();
+      return;
+    }
+    if (e.target.closest('#card')) { const c = $('card'); if (!c.classList.contains('open')) { try { localStorage.setItem('pd-tarot', dkey() + G.hero.name); } catch (er) {} sparks(e.clientX, e.clientY); render(); setTimeout(() => { $('card').classList.add('open'); }, 0); if (!G.demo) syncHero({ '오늘의 타로': TAROT[stats().tarot.i][1] + (stats().tarot.rev ? ' (역)' : '') }); } return; }
+    const a = e.target.closest('[data-a]');
+    if (a && a.dataset.a === 'done') { showDone = !showDone; render(); return; }
+    const qb = e.target.closest('[data-q]');
+    if (qb) {
+      if (!EDIT) return; const q = G.quests.find((x) => x.id === qb.dataset.q); if (!q) return;
+      const before = stats().lv; q.done = !q.done; render(); if (q.done) { sparks(e.clientX, e.clientY); pop('QUEST CLEAR!', `+${q.rw} EXP`); lvCheck(before); }
+      if (G.demo) { saveDemo(); return; }
+      try { await api('PATCH', '/v1/pages/' + q.id, { properties: { [G.qinfo.done]: { checkbox: q.done } } }); syncHero(); } catch (er) { q.done = !q.done; render(); pop('저장 실패', esc(er.message)); }
+      return;
+    }
+    if (a && a.dataset.a === 'newq') {
+      const t = $('nt').value.trim(), k = $('nk').value; if (!t) return; const q = { id: 'n' + Date.now(), t, kind: k, done: false, rw: k === '메인' ? 30 : 10, due: '' }; G.quests.push(q); render(); pop('퀘스트 수락!', esc(t));
+      if (G.demo) { saveDemo(); return; }
+      const props = { [G.qinfo.tt]: { title: [{ text: { content: t } }] } }; if (G.qinfo.kind) props[G.qinfo.kind] = { select: { name: k } };
+      try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: G.qinfo.id }, properties: props }); q.id = pg.id; } catch (er) { G.quests.pop(); render(); pop('실패', esc(er.message)); }
+      return;
+    }
+    if (a && a.dataset.a === 'newd') {
+      const t = $('dt').value.trim(), m = $('dm').value; if (!t) return; const before = stats().lv; const en = { id: 'n' + Date.now(), t, d: dkey(), mood: m }; G.diary.unshift(en); render(); pop('일지 기록!', '+15 EXP'); lvCheck(before);
+      if (G.demo) { saveDemo(); return; }
+      const props = { [G.dinfo.tt]: { title: [{ text: { content: t } }] } }; if (G.dinfo.dt) props[G.dinfo.dt] = { date: { start: dkey() } }; if (G.dinfo.mood) props[G.dinfo.mood] = { select: { name: m } };
+      try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: G.dinfo.id }, properties: props }); en.id = pg.id; en.url = pg.url; render(); syncHero(); } catch (er) { G.diary.shift(); render(); pop('실패', esc(er.message)); }
+    }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; if (e.target.id === 'nt') document.querySelector('[data-a="newq"]').click(); if (e.target.id === 'dt') document.querySelector('[data-a="newd"]').click(); });
+
+  (async () => {
+    try { G = await load(); render(); if (!G.demo && MODE === 'status') syncHero(); }
+    catch (e) { head('shield', 'ERROR'); $('bd').innerHTML = `<div class="err">${e.status === 401 ? 'API 키가 맞지 않아요.' : e.status === 404 ? 'DB를 찾을 수 없어요. 통합 연결을 확인해 주세요.' : esc(e.message)}</div>`; }
+  })();
+})();
+</script>
+</body>
+</html>
