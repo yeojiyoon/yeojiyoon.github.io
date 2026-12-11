@@ -145,7 +145,8 @@
   // ---------- params (query + #hash) ----------
   const QS = new URLSearchParams(location.search), HS = new URLSearchParams(location.hash.replace(/^#/, ''));
   const P = (k, d = '') => (HS.has(k) ? HS.get(k) : QS.has(k) ? QS.get(k) : d);
-  const PROXY = P('proxy').replace(/\/+$/, '');
+  const HOSTED = !/githack\.com$|^localhost$|^127\./.test(location.hostname) || P('hosted') === '1';
+  const PROXY = (P('proxy') || (HOSTED ? location.origin + '/api' : '')).replace(/\/+$/, '');
   const DB = (P('db').match(/[0-9a-f]{32}|[0-9a-f-]{36}/i) || [''])[0].replace(/-/g, '');
   const TOKEN = P('t') || P('token');
   const DEMO = P('demo') === '1' || !PROXY || !DB;
@@ -201,7 +202,7 @@
     if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
     let res;
     try { res = await fetch(PROXY + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); }
-    catch (e) { throw Object.assign(new Error('워커에 연결하지 못했어요. 워커 주소가 맞는지, 배포했는지 확인해 주세요.'), { code: 'network' }); }
+    catch (e) { throw Object.assign(new Error(HOSTED && !P('proxy') ? '서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.' : '워커에 연결하지 못했어요. 워커 주소가 맞는지, 배포했는지 확인해 주세요.'), { code: 'network' }); }
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(j.message || ('HTTP ' + res.status)), { code: j.code || res.status, status: res.status });
     return j;

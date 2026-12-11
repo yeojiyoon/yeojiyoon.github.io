@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DB 폴더 탐색기 · Pink Diary</title>
+<!-- 설정은 dbfolder-setup.html 에서 만들어요.
+     params: proxy=워커주소  db=DB ID  #t=API키(주소 해시)  cat=카테고리 속성  checks=체크박스 속성(쉼표)  edit=1(체크 수정)
+             theme=bubblegum|cherry|lavender|sky|mint|peach|lemon|chrome|midnight  col=메인,연한,배경(,글자) hex
+             font=galmuri|neodgm|galmurimono|pretendard  title=창 제목  view=icon|list  fold=notion|theme  refresh=분  demo=1 -->
+<style>
+  :root { --a: #ff7eb9; --a2: #ffd1e8; --bg: #fff4fa; --ink: #5a2a46; --font: 'Galmuri11', 'Neo둥근모', system-ui, sans-serif; }
+  :root { --deep: color-mix(in srgb, var(--a) 72%, #3a0f2a); --frame: color-mix(in srgb, var(--a) 80%, var(--ink)); --soft: color-mix(in srgb, var(--a2) 60%, var(--bg)); --muted: color-mix(in srgb, var(--ink) 55%, var(--bg)); --face: color-mix(in srgb, var(--a2) 35%, var(--bg)); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: transparent; }
+  body { padding: 6px 8px 9px 6px; font-family: var(--font); color: var(--ink); font-size: 12px; -webkit-font-smoothing: none; }
+  button, select, input { font: inherit; color: inherit; }
+  .win { height: 100%; display: flex; flex-direction: column; background: var(--face); border: 2px solid var(--frame); border-radius: 12px 12px 8px 8px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--frame) 45%, transparent); overflow: hidden; position: relative; }
+
+  /* title bar */
+  .tb { flex: none; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 9px; color: #fff; position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--a) 55%, #fff) 0%, var(--a) 52%, var(--deep) 100%); border-bottom: 2px solid var(--frame); }
+  .tb::before { content: ''; position: absolute; left: 4px; right: 4px; top: 2px; height: 10px; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.08)); pointer-events: none; }
+  .tb .ico { font-size: 14px; position: relative; }
+  .tb .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 var(--deep); position: relative; letter-spacing: .3px; }
+  .tb .wb { position: relative; width: 19px; height: 17px; border-radius: 5px; border: 1.5px solid #fff; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12)); display: grid; place-items: center; font-size: 10px; line-height: 1; color: #fff; text-shadow: 0 1px 0 var(--deep); cursor: default; padding: 0; }
+  .tb .wb.x { background: linear-gradient(180deg, #ffb3d1, #ff6f9f); }
+
+  /* menu + toolbar */
+  .menu { flex: none; display: flex; gap: 2px; padding: 2px 6px; border-bottom: 1px solid color-mix(in srgb, var(--frame) 25%, transparent); background: var(--bg); }
+  .menu span { padding: 1px 6px; border-radius: 4px; cursor: pointer; }
+  .menu span:hover { background: var(--a2); }
+  .menu u { text-decoration: underline; text-underline-offset: 1px; }
+  .tools { flex: none; display: flex; align-items: center; gap: 4px; padding: 5px 6px; background: var(--bg); border-bottom: 1px solid color-mix(in srgb, var(--frame) 25%, transparent); flex-wrap: wrap; }
+  .btn { height: 24px; min-width: 26px; padding: 0 7px; border-radius: 7px; border: 1.5px solid var(--frame); background: linear-gradient(180deg, #fff 0%, var(--a2) 100%); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--a) 30%, transparent), 1px 1px 0 color-mix(in srgb, var(--frame) 40%, transparent); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; }
+  .btn:hover { background: linear-gradient(180deg, #fff, var(--a)); color: #fff; text-shadow: 0 1px 0 var(--deep); }
+  .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+  .btn:disabled { opacity: .4; pointer-events: none; }
+  .sep { width: 1px; height: 18px; background: color-mix(in srgb, var(--frame) 35%, transparent); margin: 0 2px; }
+  .sel { height: 24px; border-radius: 7px; border: 1.5px solid var(--frame); background: #fff; padding: 0 4px; max-width: 150px; cursor: pointer; }
+  .search { flex: 1; min-width: 70px; height: 24px; display: flex; align-items: center; gap: 3px; border-radius: 12px; border: 1.5px solid var(--frame); background: #fff; padding: 0 8px; }
+  .search input { border: 0; outline: 0; background: transparent; width: 100%; min-width: 0; padding: 0; }
+  .addr { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--bg); border-bottom: 2px solid color-mix(in srgb, var(--frame) 40%, transparent); }
+  .addr b { font-weight: normal; color: var(--muted); }
+  .crumb { flex: 1; min-width: 0; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 7px; border: 1.5px solid var(--frame); border-radius: 4px; background: #fff; white-space: nowrap; overflow: hidden; }
+  .crumb a { cursor: pointer; color: var(--ink); text-decoration: none; }
+  .crumb a:hover { color: var(--deep); text-decoration: underline; }
+  .crumb i { font-style: normal; color: var(--muted); }
+
+  /* body */
+  .body { flex: 1; min-height: 0; display: flex; }
+  .side { flex: none; width: 34%; max-width: 190px; overflow: auto; padding: 7px 5px; background: linear-gradient(180deg, var(--soft), var(--bg)); border-right: 2px solid color-mix(in srgb, var(--frame) 35%, transparent); }
+  .side h4 { margin: 2px 4px 5px; font-weight: normal; font-size: 11px; color: var(--deep); }
+  .tree div { display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 5px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+  .tree div:hover { background: color-mix(in srgb, var(--a2) 80%, #fff); }
+  .tree div.on { background: var(--a); color: #fff; text-shadow: 0 1px 0 var(--deep); }
+  .tree div .n { margin-left: auto; font-size: 10px; opacity: .75; }
+  .tree div svg { flex: none; width: 15px; height: 13px; }
+  .tree .sub { padding-left: 16px; }
+  .main { flex: 1; min-width: 0; overflow: auto; position: relative; background-color: #fff; background-image: radial-gradient(color-mix(in srgb, var(--a2) 70%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; }
+  .main::-webkit-scrollbar, .side::-webkit-scrollbar { width: 12px; height: 12px; }
+  .main::-webkit-scrollbar-track, .side::-webkit-scrollbar-track { background: var(--soft); }
+  .main::-webkit-scrollbar-thumb, .side::-webkit-scrollbar-thumb { background: var(--a2); border: 2px solid var(--frame); border-radius: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; padding: 10px; align-content: start; }
+  .it { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 3px 5px; border-radius: 8px; border: 1.5px dashed transparent; cursor: pointer; text-align: center; min-width: 0; position: relative; }
+  .it:hover { background: color-mix(in srgb, var(--a2) 45%, transparent); }
+  .it.on { background: color-mix(in srgb, var(--a2) 85%, #fff); border-color: var(--frame); }
+  .it .pic { width: 46px; height: 40px; position: relative; display: grid; place-items: center; }
+  .it .pic svg { width: 46px; height: 40px; filter: drop-shadow(1px 1px 0 color-mix(in srgb, var(--frame) 35%, transparent)); }
+  .it .pic .em { position: absolute; font-size: 15px; top: 13px; }
+  .it .nm { width: 100%; line-height: 1.25; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .it.on .nm { color: var(--deep); }
+  .it .cnt { font-size: 10px; color: var(--muted); }
+  .cks { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
+  .ck { width: 13px; height: 13px; border: 1.5px solid var(--frame); border-radius: 3px; background: #fff; display: inline-grid; place-items: center; font-size: 9px; line-height: 1; color: #fff; flex: none; }
+  .ck.y { background: var(--a); box-shadow: inset 0 -2px 0 var(--deep); }
+  .ck.y::after { content: '♥'; text-shadow: 0 1px 0 var(--deep); }
+  .ck.ed { cursor: pointer; }
+  .ck.ed:hover { transform: scale(1.2); }
+  .ck.busy { opacity: .5; }
+  table.ls { width: 100%; border-collapse: collapse; }
+  .ls th { position: sticky; top: 0; z-index: 1; text-align: left; font-weight: normal; padding: 4px 8px; background: linear-gradient(180deg, #fff, var(--a2)); border-bottom: 1.5px solid var(--frame); border-right: 1px solid color-mix(in srgb, var(--frame) 30%, transparent); white-space: nowrap; color: var(--deep); }
+  .ls th.c, .ls td.c { text-align: center; width: 1%; }
+  .ls td { padding: 3px 8px; border-bottom: 1px dotted color-mix(in srgb, var(--frame) 25%, transparent); white-space: nowrap; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ls td.c { max-width: none; overflow: visible; }
+  .ls tr { cursor: pointer; }
+  .ls tbody tr:hover { background: color-mix(in srgb, var(--a2) 45%, transparent); }
+  .ls tr.on { background: color-mix(in srgb, var(--a2) 85%, #fff); }
+  .ls .ni { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow: hidden; }
+  .ls .ni svg { width: 16px; height: 14px; flex: none; }
+  .ls .ni span { overflow: hidden; text-overflow: ellipsis; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 8px; background: var(--soft); border: 1px solid color-mix(in srgb, var(--frame) 30%, transparent); font-size: 10.5px; }
+  .empty { padding: 26px 10px; text-align: center; color: var(--muted); line-height: 1.7; }
+
+  /* status bar */
+  .st { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-top: 2px solid color-mix(in srgb, var(--frame) 40%, transparent); background: var(--bg); min-height: 25px; }
+  .st .cell { padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--frame) 35%, transparent); border-radius: 4px; background: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st .cell.grow { flex: 1; min-width: 0; }
+  .st a { color: var(--deep); }
+  .bar { width: 76px; height: 11px; border: 1.5px solid var(--frame); border-radius: 6px; background: #fff; overflow: hidden; flex: none; }
+  .bar i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--a) 0 4px, color-mix(in srgb, var(--a) 60%, #fff) 4px 8px); transition: width .4s; }
+  .spark { position: absolute; pointer-events: none; color: var(--a); font-size: 13px; opacity: .55; }
+
+  /* dialog */
+  .dlg { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 55%, transparent); z-index: 5; }
+  .dlg .box { width: min(300px, 92%); background: var(--face); border: 2px solid var(--frame); border-radius: 10px; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 45%, transparent); overflow: hidden; }
+  .dlg .box .tb { height: 22px; }
+  .dlg .in { padding: 10px 12px; display: flex; gap: 10px; line-height: 1.55; }
+  .dlg .in .big { font-size: 24px; }
+  .dlg .ok { display: flex; justify-content: center; padding: 0 0 10px; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; z-index: 4; pointer-events: none; }
+  .loading .box { background: var(--face); border: 2px solid var(--frame); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; align-items: center; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 45%, transparent); }
+  .loading .bar { width: 130px; }
+  .loading .bar i { width: 40%; animation: ld 1.1s linear infinite; }
+  @keyframes ld { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+  html.dark .main { background-color: color-mix(in srgb, var(--bg) 85%, #000); }
+  html.dark .btn, html.dark .sel, html.dark .search, html.dark .crumb, html.dark .st .cell, html.dark .ck, html.dark .bar { background: color-mix(in srgb, var(--bg) 70%, #000); }
+  html.dark .btn { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 70%, #000), var(--a2)); }
+  html.dark .ls th { background: linear-gradient(180deg, var(--bg), var(--a2)); }
+  @media (max-width: 470px) { .side { display: none; } .menu { display: none; } }
+  @media (max-width: 340px) { .addr b { display: none; } .grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="win" id="win">
+  <div class="tb"><span class="ico">💾</span><span class="ttl" id="ttl">✧ my_files ✧</span><button class="wb" title="최소화">‒</button><button class="wb" title="최대화">□</button><button class="wb x" title="닫기">♥</button></div>
+  <div class="menu"><span data-m="file">파일(<u>F</u>)</span><span data-m="edit">편집(<u>E</u>)</span><span data-m="view">보기(<u>V</u>)</span><span data-m="fav">즐겨찾기(<u>A</u>)</span><span data-m="help">도움말(<u>H</u>)</span></div>
+  <div class="tools">
+    <button class="btn" id="back" title="뒤로">◀</button><button class="btn" id="fwd" title="앞으로">▶</button><button class="btn" id="up" title="상위 폴더">⤴</button>
+    <span class="sep"></span>
+    <button class="btn" id="reload" title="새로고침">↻</button><button class="btn" id="viewbtn" title="보기 바꾸기">▦</button>
+    <span class="sep"></span>
+    <select class="sel" id="catSel" title="카테고리"></select>
+    <select class="sel" id="ckSel" title="체크 필터"></select>
+    <label class="search">🔍<input id="q" placeholder="파일 찾기…"></label>
+  </div>
+  <div class="addr"><b>주소(D)</b><div class="crumb" id="crumb"></div></div>
+  <div class="body">
+    <div class="side" id="side"></div>
+    <div class="main" id="main"></div>
+  </div>
+  <div class="st"><span class="cell" id="stN"></span><span class="cell grow" id="stSel"></span><span class="bar" id="stBar" title=""><i id="stBarI" style="width:0"></i></span><span class="cell" id="stPct"></span></div>
+</div>
+<script>
+(() => {
+  // ---------- params (query + #hash) ----------
+  const QS = new URLSearchParams(location.search), HS = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const P = (k, d = '') => (HS.has(k) ? HS.get(k) : QS.has(k) ? QS.get(k) : d);
+  const HOSTED = !/githack\.com$|^localhost$|^127\./.test(location.hostname) || P('hosted') === '1';
+  const PROXY = (P('proxy') || (HOSTED ? location.origin + '/api' : '')).replace(/\/+$/, '');
+  const DB = (P('db').match(/[0-9a-f]{32}|[0-9a-f-]{36}/i) || [''])[0].replace(/-/g, '');
+  const TOKEN = P('t') || P('token');
+  const DEMO = P('demo') === '1' || !PROXY || !DB;
+  const EDIT = P('edit') === '1';
+  const REFRESH = Math.max(0, +P('refresh', '10'));
+  const FOLD = P('fold', 'notion');
+  const VER = '2025-09-03';
+
+  // ---------- theme ----------
+  const THEMES = {
+    bubblegum: ['#ff7eb9', '#ffd1e8', '#fff4fa', '#5a2a46'], cherry: ['#ff5c8a', '#ffc2d4', '#fff0f4', '#5c1f33'],
+    lavender: ['#b48cff', '#e6d9ff', '#f8f4ff', '#3f2d63'], sky: ['#5fb8f5', '#cfeaff', '#f3faff', '#1f3e5c'],
+    mint: ['#4fcca8', '#c9f3e7', '#f2fffa', '#1d4a3e'], peach: ['#ff9a70', '#ffe0cf', '#fff7f1', '#5a3324'],
+    lemon: ['#eab930', '#fff0b8', '#fffbea', '#5a4612'], chrome: ['#8c8c9a', '#e4e4ea', '#f7f7f9', '#2a2a33'],
+    midnight: ['#ff7eb9', '#4a2c52', '#231a2a', '#f6e7f0'],
+  };
+  let pal = THEMES[P('theme', 'bubblegum')] || THEMES.bubblegum;
+  const col = P('col').split(',').map((h) => h.trim().replace(/^#?/, '#')).filter((h) => /^#[0-9a-f]{3,8}$/i.test(h));
+  if (col.length >= 3) pal = [col[0], col[1], col[2], col[3] || pal[3]];
+  const R = document.documentElement.style;
+  ['--a', '--a2', '--bg', '--ink'].forEach((v, i) => R.setProperty(v, pal[i]));
+  const lum = (h) => { const n = parseInt(h.slice(1, 7).padEnd(6, '0'), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+  if (lum(pal[2]) < 0.4) document.documentElement.classList.add('dark');
+  const FONTS = {
+    galmuri: ["'Galmuri11'", 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css'],
+    galmurimono: ["'GalmuriMono11'", 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css'],
+    neodgm: ["'Neo둥근모'", 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css'],
+    pretendard: ["'Pretendard'", 'https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css'],
+  };
+  const F = FONTS[P('font', 'galmuri')] || FONTS.galmuri;
+  const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = F[1]; document.head.appendChild(lk);
+  R.setProperty('--font', `${F[0]}, 'Galmuri11', system-ui, sans-serif`);
+  if (P('font') === 'pretendard') document.body.style.webkitFontSmoothing = 'antialiased';
+
+  // ---------- icons ----------
+  const NCOL = { default: '', gray: '#c3bcc6', brown: '#d8b293', orange: '#ffb47e', yellow: '#f6d35e', green: '#8ddba8', blue: '#8cc6ff', purple: '#c5a6ff', pink: '#ff9fcf', red: '#ff8f8f' };
+  const folder = (c) => { c = c || 'var(--a)'; return `<svg viewBox="0 0 48 40"><path d="M3 9a3 3 0 0 1 3-3h12.5l4 4H42a3 3 0 0 1 3 3v3H3z" fill="color-mix(in srgb, ${c} 70%, #000 8%)" stroke="var(--frame)" stroke-width="1.4"/><rect x="3" y="13" width="42" height="24" rx="3" fill="${c}" stroke="var(--frame)" stroke-width="1.4"/><rect x="6" y="15.5" width="36" height="6" rx="2.5" fill="#fff" opacity=".5"/><path d="M38 26l1.2 2.6 2.6 1.2-2.6 1.2L38 33.6l-1.2-2.6-2.6-1.2 2.6-1.2z" fill="#fff" opacity=".9"/></svg>`; };
+  const file = () => `<svg viewBox="0 0 48 40"><path d="M12 2h17l9 9v27H12z" fill="#fff" stroke="var(--frame)" stroke-width="1.4" stroke-linejoin="round"/><path d="M29 2v9h9" fill="var(--a2)" stroke="var(--frame)" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 17h17M16 22h17M16 27h12" stroke="var(--a)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>`;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- state ----------
+  const SKEY = 'pinkdiary:dbfolder:' + (DEMO ? 'demo' : DB);
+  const store = { get(k, d) { try { const v = localStorage.getItem(SKEY + ':' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(SKEY + ':' + k, JSON.stringify(v)); } catch (e) {} } };
+  let S = { title: '', cat: null, checks: [], items: [], at: 0 };
+  let view = store.get('view', P('view', 'icon'));
+  let path = null, hist = [], fut = [], sel = null, q = '', ckf = '';
+  const ALL = '__all', NONE = '__none';
+
+  // ---------- notion ----------
+  async function api(method, p, body) {
+    const h = { 'Notion-Version': VER, 'Content-Type': 'application/json' };
+    if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
+    let res;
+    try { res = await fetch(PROXY + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); }
+    catch (e) { throw Object.assign(new Error(HOSTED && !P('proxy') ? '서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.' : '워커에 연결하지 못했어요. 워커 주소가 맞는지, 배포했는지 확인해 주세요.'), { code: 'network' }); }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(j.message || ('HTTP ' + res.status)), { code: j.code || res.status, status: res.status });
+    return j;
+  }
+  const plain = (a) => (a || []).map((t) => t.plain_text).join('');
+  async function load() {
+    let dsId = DB, dbTitle = '';
+    try { const d = await api('GET', '/v1/databases/' + DB); dbTitle = plain(d.title); dsId = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || DB; }
+    catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
+    const ds = await api('GET', '/v1/data_sources/' + dsId);
+    const props = ds.properties || {};
+    const want = P('cat');
+    let cat = null;
+    const catTypes = ['select', 'status', 'multi_select'];
+    if (want !== '-') {
+      const name = want && props[want] && catTypes.includes(props[want].type) ? want : Object.keys(props).find((k) => props[k].type === 'select') || Object.keys(props).find((k) => props[k].type === 'status') || Object.keys(props).find((k) => props[k].type === 'multi_select');
+      if (name) { const pr = props[name]; cat = { name, type: pr.type, options: ((pr[pr.type] || {}).options || []).map((o) => ({ name: o.name, color: o.color })) }; }
+    }
+    const wantCk = P('checks');
+    let checks = Object.keys(props).filter((k) => props[k].type === 'checkbox');
+    if (wantCk === '-') checks = []; else if (wantCk) { const w = wantCk.split(',').map((s) => s.trim()).filter((k) => checks.includes(k)); if (w.length) checks = w; }
+    const items = []; let cursor;
+    for (let i = 0; i < 10; i++) {
+      const r = await api('POST', `/v1/data_sources/${dsId}/query`, Object.assign({ page_size: 100, sorts: [{ timestamp: 'created_time', direction: 'ascending' }] }, cursor ? { start_cursor: cursor } : {}));
+      for (const pg of r.results || []) {
+        if (pg.object !== 'page' || pg.in_trash || pg.archived) continue;
+        const pp = pg.properties || {};
+        const tk = Object.keys(pp).find((k) => pp[k].type === 'title');
+        let cats = [];
+        if (cat && pp[cat.name]) { const v = pp[cat.name]; cats = v.type === 'multi_select' ? (v.multi_select || []).map((o) => o.name) : v[v.type] ? [v[v.type].name] : []; }
+        const ck = {}; checks.forEach((c) => { ck[c] = !!(pp[c] && pp[c].checkbox); });
+        items.push({ id: pg.id, title: tk ? plain(pp[tk].title) : '', icon: pg.icon && pg.icon.type === 'emoji' ? pg.icon.emoji : '', url: pg.url, cats, ck });
+      }
+      if (!r.has_more) break; cursor = r.next_cursor;
+    }
+    return { title: P('title') || dbTitle || plain(ds.title) || 'my_files', cat, checks, items, at: Date.now() };
+  }
+  function demo() {
+    const opts = [['정보이론', 'pink'], ['선형대수', 'purple'], ['확률통계', 'blue'], ['PyTorch', 'orange']];
+    const raw = [['엔트로피와 상호정보량', 0, '📡', 1, 1], ['KL Divergence 유도', 0, '', 1, 0], ['정보 병목 (IB)', 0, '🧪', 0, 0], ['고유값 분해', 1, '', 1, 1], ['SVD 직관', 1, '✨', 1, 0], ['공분산 행렬', 2, '', 1, 1], ['집중 부등식', 2, '📐', 0, 0], ['최대우도추정', 2, '', 0, 0], ['Tensor 기초', 3, '🔥', 1, 1], ['autograd 이해하기', 3, '', 1, 0], ['학습 루프 만들기', 3, '', 0, 0], ['읽을거리 모음', -1, '📎', 0, 0]];
+    return { title: P('title') || '📚 study_files (미리보기)', cat: { name: '과목', type: 'select', options: opts.map(([n, c]) => ({ name: n, color: c })) }, checks: ['정리 완료', '복습 완료'], items: raw.map(([t, c, e, a, b], i) => ({ id: 'demo' + i, title: t, icon: e, url: '', cats: c < 0 ? [] : [opts[c][0]], ck: { '정리 완료': !!a, '복습 완료': !!b } })), at: Date.now(), demo: 1 };
+  }
+
+  // ---------- derived ----------
+  const folders = () => {
+    if (!S.cat) return [];
+    const f = S.cat.options.map((o) => ({ key: o.name, name: o.name, color: o.color }));
+    const known = new Set(f.map((x) => x.key));
+    S.items.forEach((it) => it.cats.forEach((c) => { if (!known.has(c)) { known.add(c); f.push({ key: c, name: c, color: 'default' }); } }));
+    if (S.items.some((it) => !it.cats.length)) f.push({ key: NONE, name: '분류 없음', color: 'gray' });
+    return f.map((x) => ({ ...x, items: S.items.filter((it) => (x.key === NONE ? !it.cats.length : it.cats.includes(x.key))) }));
+  };
+  const mainCk = () => S.checks[0];
+  const fcol = (c) => (FOLD === 'theme' ? '' : NCOL[c] || '');
+  function visibleItems() {
+    let list = path === ALL || !S.cat ? S.items : path === NONE ? S.items.filter((it) => !it.cats.length) : S.items.filter((it) => it.cats.includes(path));
+    if (ckf && mainCk()) list = list.filter((it) => (ckf === 'y') === !!it.ck[mainCk()]);
+    if (q) list = list.filter((it) => it.title.toLowerCase().includes(q));
+    return list;
+  }
+
+  // ---------- render ----------
+  function go(p, push = true) { if (push && p !== path) { hist.push(path); fut = []; } path = p; sel = null; render(); }
+  function render() {
+    $('ttl').textContent = `✧ ${S.title || 'my_files'} ✧`;
+    document.title = S.title + ' · 폴더';
+    const fs = folders();
+    const atRoot = S.cat && path == null && !q;
+    // dropdown
+    const cs = $('catSel');
+    cs.innerHTML = (S.cat ? `<option value="">🗂 폴더 모아보기</option>` : '') + `<option value="${ALL}">📄 모든 파일 (${S.items.length})</option>` + fs.map((f) => `<option value="${esc(f.key)}">📁 ${esc(f.name)} (${f.items.length})</option>`).join('');
+    cs.value = path == null ? (S.cat ? '' : ALL) : path;
+    const ks = $('ckSel');
+    ks.style.display = mainCk() ? '' : 'none';
+    if (mainCk()) { ks.innerHTML = `<option value="">♡♥ 전체</option><option value="y">♥ ${esc(mainCk())}</option><option value="n">♡ 아직</option>`; ks.value = ckf; }
+    $('back').disabled = !hist.length; $('fwd').disabled = !fut.length; $('up').disabled = path == null || !S.cat;
+    $('viewbtn').textContent = view === 'icon' ? '☰' : '▦';
+    // crumb
+    const here = path == null ? null : path === ALL ? '📄 모든 파일' : path === NONE ? '📁 분류 없음' : '📁 ' + path;
+    $('crumb').innerHTML = `💾 <a data-go="root">C:</a><i>›</i><a data-go="root">${esc(S.title)}</a>` + (here ? `<i>›</i><span>${esc(here)}</span>` : '') + (q ? `<i>›</i><span>🔍 "${esc(q)}"</span>` : '');
+    // side tree
+    const cnt = (list) => (mainCk() ? `${list.filter((i) => i.ck[mainCk()]).length}/${list.length}` : list.length);
+    $('side').innerHTML = `<h4>✧ 폴더</h4><div class="tree"><div data-go="root" class="${path == null && S.cat ? 'on' : ''}">💾 <span>${esc(S.title)}</span></div>` +
+      fs.map((f) => `<div class="sub ${path === f.key ? 'on' : ''}" data-go="${esc(f.key)}">${folder(fcol(f.color))}<span>${esc(f.name)}</span><span class="n">${cnt(f.items)}</span></div>`).join('') +
+      `<div class="${path === ALL || (!S.cat && path == null) ? 'on' : ''} ${S.cat ? 'sub' : ''}" data-go="${ALL}">📄 <span>모든 파일</span><span class="n">${cnt(S.items)}</span></div></div>` +
+      (S.checks.length ? `<h4 style="margin-top:10px">✧ 체크</h4><div class="tree">${S.checks.map((c) => `<div style="cursor:default"><b style="color:var(--a);font-weight:normal">♥</b> <span>${esc(c)}</span><span class="n">${S.items.filter((i) => i.ck[c]).length}/${S.items.length}</span></div>`).join('')}</div>` : '');
+    // main
+    let html = '';
+    if (atRoot) {
+      const list = fs.filter((f) => !ckf || f.items.some((it) => (ckf === 'y') === !!it.ck[mainCk()]));
+      html = list.length ? `<div class="grid">${list.map((f) => `<div class="it" data-go="${esc(f.key)}" title="${esc(f.name)}"><div class="pic">${folder(fcol(f.color))}</div><div class="nm">${esc(f.name)}</div><div class="cnt">${mainCk() ? '♥ ' : ''}${cnt(f.items)}</div></div>`).join('')}</div>` : `<div class="empty">📂 폴더가 비어 있어요</div>`;
+      setStatus(fs.length + '개 폴더', S.items);
+    } else {
+      const list = visibleItems();
+      const showCat = S.cat && (path === ALL || path == null || q);
+      if (!list.length) html = `<div class="empty">🔍 찾는 파일이 없어요<br><span style="font-size:11px">검색어나 체크 필터를 바꿔 보세요</span></div>`;
+      else if (view === 'icon') html = `<div class="grid">${list.map((it) => `<div class="it ${sel === it.id ? 'on' : ''}" data-id="${it.id}" title="${esc(it.title)}"><div class="pic">${file()}${it.icon ? `<span class="em">${esc(it.icon)}</span>` : ''}</div><div class="nm">${esc(it.title || '제목 없음')}</div>${S.checks.length ? `<div class="cks">${S.checks.map((c) => ckBox(it, c)).join('')}</div>` : ''}</div>`).join('')}</div>`;
+      else html = `<table class="ls"><thead><tr><th>이름</th>${showCat ? `<th>${esc(S.cat.name)}</th>` : ''}${S.checks.map((c) => `<th class="c">${esc(c)}</th>`).join('')}</tr></thead><tbody>${list.map((it) => `<tr class="${sel === it.id ? 'on' : ''}" data-id="${it.id}"><td><span class="ni">${it.icon ? `<span>${esc(it.icon)}</span>` : file()}<span>${esc(it.title || '제목 없음')}</span></span></td>${showCat ? `<td>${it.cats.map((c) => `<span class="tag">${esc(c)}</span>`).join(' ')}</td>` : ''}${S.checks.map((c) => `<td class="c">${ckBox(it, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      setStatus(list.length + '개 개체', list);
+    }
+    $('main').innerHTML = html;
+    sparkles();
+  }
+  const ckBox = (it, c) => `<span class="ck ${it.ck[c] ? 'y' : ''} ${EDIT || S.demo ? 'ed' : ''}" data-ck="${esc(c)}" data-id="${it.id}" title="${esc(c)}${it.ck[c] ? ' ♥' : ''}"></span>`;
+  function setStatus(n, list) {
+    $('stN').textContent = n;
+    const it = S.items.find((x) => x.id === sel);
+    $('stSel').innerHTML = it ? `▸ ${esc(it.title)} ${it.url ? `· <a href="${esc(it.url)}" target="_blank" rel="noopener">노션에서 열기 ↗</a>` : ''}` : S.demo ? '✧ 미리보기 데이터예요 · 설정 페이지에서 내 DB를 연결해요' : `✧ ${new Date(S.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 업데이트`;
+    const c = mainCk();
+    $('stBar').style.display = $('stPct').style.display = c ? '' : 'none';
+    if (c) { const d = list.filter((i) => i.ck[c]).length, p = list.length ? Math.round((d / list.length) * 100) : 0; $('stBarI').style.width = p + '%'; $('stPct').textContent = `♥ ${p}%`; $('stBar').title = `${c} ${d}/${list.length}`; }
+  }
+  function sparkles() {
+    const m = $('main'); if (m.querySelector('.spark')) return;
+    [['✧', '8%', '84%'], ['✦', '90%', '78%'], ['⋆', '70%', '92%']].forEach(([s, l, t]) => { const e = document.createElement('span'); e.className = 'spark'; e.textContent = s; e.style.left = l; e.style.top = t; m.appendChild(e); });
+  }
+  function dialog(title, msg, icon = '⚠️') {
+    const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div class="box"><div class="tb"><span class="ttl">${esc(title)}</span><button class="wb x">♥</button></div><div class="in"><span class="big">${icon}</span><div>${msg}</div></div><div class="ok"><button class="btn">확인</button></div></div>`;
+    d.addEventListener('click', (e) => { if (e.target.closest('button')) d.remove(); });
+    $('win').appendChild(d);
+  }
+  function errMsg(e) {
+    const s = e.status;
+    if (e.code === 'network') return e.message;
+    if (s === 401) return 'API 키가 맞지 않아요.<br>설정 페이지에서 키를 다시 확인해 주세요.';
+    if (s === 404 || e.code === 'object_not_found') return 'DB를 찾을 수 없어요.<br>DB 페이지 <b>•••</b> → <b>연결</b>에서 내 통합을 추가했는지 확인해 주세요.';
+    if (s === 403) return '권한이 없어요. 통합 권한(읽기/수정)과 DB 연결을 확인해 주세요.';
+    if (s === 429) return '요청이 너무 많아요. 잠시 뒤 새로고침해 주세요.';
+    return esc(e.message || '알 수 없는 오류');
+  }
+
+  // ---------- events ----------
+  async function refresh(showLoad) {
+    if (DEMO) { S = Object.assign(demo(), { items: store.get('demoItems', null) || demo().items }); render(); return; }
+    let ld;
+    if (showLoad) { ld = document.createElement('div'); ld.className = 'loading'; ld.innerHTML = '<div class="box">💾 불러오는 중…<span class="bar"><i></i></span></div>'; $('win').appendChild(ld); }
+    try { S = await load(); store.set('cache', S); render(); }
+    catch (e) { dialog('오류', errMsg(e)); }
+    finally { if (ld) ld.remove(); }
+  }
+  async function toggle(id, c, el) {
+    const it = S.items.find((x) => x.id === id); if (!it) return;
+    const v = !it.ck[c]; it.ck[c] = v; render();
+    if (S.demo) { store.set('demoItems', S.items); return; }
+    if (!EDIT) return;
+    try { el && el.classList.add('busy'); await api('PATCH', '/v1/pages/' + id, { properties: { [c]: { checkbox: v } } }); store.set('cache', S); }
+    catch (e) { it.ck[c] = !v; render(); dialog('저장 실패', errMsg(e)); }
+  }
+  document.addEventListener('click', (e) => {
+    const ck = e.target.closest('.ck.ed'); if (ck) { e.stopPropagation(); toggle(ck.dataset.id, ck.dataset.ck, ck); return; }
+    const g = e.target.closest('[data-go]'); if (g) { const k = g.dataset.go; q = ''; $('q').value = ''; go(k === 'root' ? (S.cat ? null : ALL) : k); return; }
+    const it = e.target.closest('[data-id]');
+    if (it && e.target.closest('#main')) { sel = it.dataset.id; render(); return; }
+    const m = e.target.closest('.menu span');
+    if (m) {
+      const k = m.dataset.m;
+      if (k === 'view') { $('viewbtn').click(); }
+      else if (k === 'file') refresh(true);
+      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누른 뒤 아래 <b>노션에서 열기 ↗</b>.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
+      else if (k === 'fav') { ckf = ckf === 'y' ? '' : 'y'; render(); }
+      else if (k === 'edit') { $('q').focus(); }
+    }
+  });
+  document.addEventListener('dblclick', (e) => { const it = e.target.closest('#main [data-id]'); if (!it) return; const x = S.items.find((i) => i.id === it.dataset.id); if (x && x.url) window.open(x.url, '_blank', 'noopener'); });
+  $('back').onclick = () => { if (!hist.length) return; fut.push(path); go(hist.pop(), false); };
+  $('fwd').onclick = () => { if (!fut.length) return; hist.push(path); go(fut.pop(), false); };
+  $('up').onclick = () => go(null);
+  $('reload').onclick = () => refresh(true);
+  $('viewbtn').onclick = () => { view = view === 'icon' ? 'list' : 'icon'; store.set('view', view); if (S.cat && path == null) go(ALL); else render(); };
+  $('catSel').onchange = (e) => go(e.target.value || null);
+  $('ckSel').onchange = (e) => { ckf = e.target.value; render(); };
+  $('q').oninput = (e) => { q = e.target.value.trim().toLowerCase(); sel = null; render(); };
+  document.querySelectorAll('.tb .wb').forEach((b, i) => (b.onclick = () => { if (i === 2) { document.body.animate([{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], 260); } }));
+
+  // ---------- start ----------
+  const cached = !DEMO && store.get('cache', null);
+  if (cached && cached.items) { S = cached; render(); refresh(false); } else refresh(true);
+  if (!DEMO && REFRESH) setInterval(() => refresh(false), REFRESH * 60000);
+  window.addEventListener('message', (e) => { if (e.data === 'pd-refresh') refresh(true); });
+})();
+</script>
+</body>
+</html>
