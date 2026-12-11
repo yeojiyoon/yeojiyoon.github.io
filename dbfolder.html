@@ -376,8 +376,16 @@
     const appUrl = it.url.replace(/^https?:\/\//, 'notion://');
     const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
     if (mobile || how === 'frame') {
+      // 보이지 않는 작은 창에서 노션 주소로 이동 → 노션 앱이 가로채면 앱 안에서 열려요
       const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;border:0;left:-9px;top:-9px';
-      f.src = appUrl; document.body.appendChild(f); setTimeout(() => f.remove(), 4000);
+      f.src = it.url; document.body.appendChild(f); setTimeout(() => f.remove(), 5000);
+      // 1.5초 뒤에도 화면이 그대로면 앱이 막은 거예요 → 대안 안내
+      setTimeout(() => {
+        if (document.visibilityState !== 'visible') return;
+        ask({ title: '노션에서 열기', icon: '📂', okText: '🔗 링크 복사', cancelText: '닫기',
+          msg: `노션 앱이 위젯 안에서 페이지로 바로 넘어가는 걸 막고 있어요 ㅠ<br><span style="font-size:11px">링크를 복사해서 노션 검색창(🔍)에 붙여 넣으면 앱 안에서 바로 열려요.</span>` })
+          .then((ok) => { if (ok) copyLink(it); });
+      }, 1500);
       return;
     }
     let w = null;
