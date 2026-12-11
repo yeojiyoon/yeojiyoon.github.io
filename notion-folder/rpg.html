@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLAYER.exe · Pink Diary</title>
+<!-- 노션 할 일 · 자료 DB를 RPG 캐릭터 · 퀘스트 · 업적으로 보여 주는 위젯
+     params: t=API키  player=캐릭터 DB  quest=퀘스트(할 일) DB  qdone=완료 체크박스  qgroup=챕터(연결/선택)  loot=전리품(자료) DB  ldone=완료 체크박스
+             tab=status|quest|badge  theme=bubblegum|...  col=메인,연한,배경,글자  font=galmuri|neodgm  demo=1  proxy=워커주소 -->
+<style>
+  :root { --a: #ff7eb9; --a2: #ffd1e8; --bg: #fff4fa; --ink: #5a2a46; --font: 'Galmuri11', system-ui, sans-serif; }
+  :root { --deep: color-mix(in srgb, var(--a) 72%, #3a0f2a); --frame: color-mix(in srgb, var(--a) 80%, var(--ink)); --soft: color-mix(in srgb, var(--a2) 60%, var(--bg)); --muted: color-mix(in srgb, var(--ink) 55%, var(--bg)); --face: color-mix(in srgb, var(--a2) 35%, var(--bg)); --white: #fff; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: transparent; }
+  body { padding: 6px 9px 10px 6px; font-family: var(--font); color: var(--ink); font-size: 12px; -webkit-font-smoothing: none; }
+  html.dark { --white: color-mix(in srgb, var(--bg) 78%, #000); }
+  button, input, select { font: inherit; color: inherit; }
+  .win { height: 100%; display: flex; flex-direction: column; background: var(--face); border: 2px solid var(--frame); border-radius: 12px 12px 8px 8px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--frame) 45%, transparent); overflow: hidden; position: relative; }
+  .tb { flex: none; height: 27px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 9px; color: #fff; position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--a) 55%, #fff) 0%, var(--a) 52%, var(--deep) 100%); border-bottom: 2px solid var(--frame); }
+  .tb::before { content: ''; position: absolute; left: 4px; right: 4px; top: 2px; height: 10px; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.08)); pointer-events: none; }
+  .tb .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 var(--deep); position: relative; }
+  .tb .ico { position: relative; display: grid; }
+  .tb .wb { position: relative; width: 18px; height: 16px; border-radius: 5px; border: 1.5px solid #fff; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12)); display: grid; place-items: center; font-size: 9px; color: #fff; padding: 0; }
+  .tb .wb.x { background: linear-gradient(180deg, #ffb3d1, #ff6f9f); }
+  .tabs { flex: none; display: flex; gap: 3px; padding: 5px 6px 0; background: var(--bg); border-bottom: 2px solid var(--frame); }
+  .tab { padding: 4px 11px 3px; border: 2px solid var(--frame); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--soft); cursor: pointer; display: flex; gap: 5px; align-items: center; margin-bottom: -2px; }
+  .tab.on { background: var(--white); color: var(--deep); padding-bottom: 5px; }
+  .tab .px { vertical-align: middle; }
+  .body { flex: 1; min-height: 0; overflow: auto; background: var(--white); background-image: radial-gradient(color-mix(in srgb, var(--a2) 70%, transparent) 1px, transparent 1.2px); background-size: 14px 14px; padding: 10px; position: relative; }
+  .body::-webkit-scrollbar { width: 12px; } .body::-webkit-scrollbar-thumb { background: var(--a2); border: 2px solid var(--frame); border-radius: 6px; } .body::-webkit-scrollbar-track { background: var(--soft); }
+  .px { flex: none; }
+  .btn { height: 24px; padding: 0 10px; border-radius: 7px; border: 1.5px solid var(--frame); background: linear-gradient(180deg, color-mix(in srgb, var(--a) 50%, #fff), var(--a)); color: #fff; text-shadow: 0 1px 0 var(--deep); box-shadow: inset 0 -2px 0 var(--deep), 1.5px 1.5px 0 color-mix(in srgb, var(--frame) 40%, transparent); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .btn.ghost { background: linear-gradient(180deg, var(--white), var(--a2)); color: var(--ink); text-shadow: none; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--a) 30%, transparent); }
+  .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+  .btn:disabled { opacity: .45; pointer-events: none; }
+  .bar { height: 12px; border: 1.5px solid var(--frame); border-radius: 6px; background: var(--white); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--a) 0 5px, color-mix(in srgb, var(--a) 60%, #fff) 5px 10px); transition: width .6s; }
+  .bar.hp i { background: repeating-linear-gradient(-45deg, #ff7a9a 0 5px, #ffb3c4 5px 10px); }
+  .bar.mp i { background: repeating-linear-gradient(-45deg, #7ab8ff 0 5px, #b9dbff 5px 10px); }
+
+  /* status */
+  .st { display: grid; grid-template-columns: 118px 1fr; gap: 12px; align-items: start; }
+  @media (max-width: 360px) { .st { grid-template-columns: 1fr; } }
+  .ava { border: 2px solid var(--frame); border-radius: 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--a2) 70%, #fff), var(--white)); padding: 8px 6px 6px; text-align: center; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 35%, transparent); position: relative; overflow: hidden; }
+  .ava .spr { display: grid; place-items: center; height: 86px; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .ava .nm { margin-top: 4px; padding: 2px 4px; border-radius: 5px; background: var(--a); color: #fff; text-shadow: 0 1px 0 var(--deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ava .cls { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .ava .shine { position: absolute; color: var(--a); opacity: .6; font-size: 11px; animation: tw 2s infinite; }
+  @keyframes tw { 50% { opacity: .1; } }
+  .lv { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .lv b { font-weight: normal; font-size: 22px; color: var(--deep); text-shadow: 2px 2px 0 var(--a2); }
+  .lv .rk { padding: 1px 7px; border-radius: 8px; border: 1.5px solid var(--frame); background: var(--soft); font-size: 11px; }
+  .title { margin: 2px 0 6px; color: var(--muted); font-size: 11px; }
+  .row { display: grid; grid-template-columns: 34px 1fr auto; gap: 6px; align-items: center; margin: 5px 0; font-size: 11px; }
+  .row span:last-child { color: var(--muted); white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-top: 8px; }
+  .stat { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border: 1.5px solid color-mix(in srgb, var(--frame) 45%, transparent); border-radius: 7px; background: var(--white); }
+  .stat b { font-weight: normal; margin-left: auto; color: var(--deep); font-size: 13px; }
+  .fortune { margin-top: 9px; padding: 7px 9px; border: 1.5px dashed var(--frame); border-radius: 8px; background: var(--soft); display: flex; gap: 8px; align-items: center; }
+  .fortune .t { flex: 1; min-width: 0; }
+  .fortune small { color: var(--muted); }
+
+  /* quests */
+  .qtop { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .qtop .grow { flex: 1; }
+  .chap { margin-bottom: 9px; border: 2px solid var(--frame); border-radius: 9px; background: var(--white); overflow: hidden; box-shadow: 2px 2px 0 color-mix(in srgb, var(--frame) 30%, transparent); }
+  .chap h4 { margin: 0; padding: 5px 9px; font-weight: normal; display: flex; align-items: center; gap: 6px; background: linear-gradient(180deg, var(--soft), var(--a2)); border-bottom: 1.5px solid color-mix(in srgb, var(--frame) 40%, transparent); cursor: pointer; }
+  .chap h4 .n { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+  .chap h4 .mini { width: 60px; height: 8px; }
+  .q { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-bottom: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); }
+  .q:last-child { border-bottom: 0; }
+  .q .ckb { width: 18px; height: 18px; border: 2px solid var(--frame); border-radius: 5px; background: var(--white); display: grid; place-items: center; cursor: pointer; flex: none; }
+  .q .ckb:hover { background: var(--a2); }
+  .q.done .ckb { background: var(--a); }
+  .q .nm { flex: 1; min-width: 0; word-break: break-all; }
+  .q.done .nm { text-decoration: line-through; color: var(--muted); }
+  .q .rw { flex: none; font-size: 10.5px; padding: 1px 6px; border-radius: 7px; background: #fff3b8; border: 1px solid #e8c547; color: #7a5a00; }
+  .q.done .rw { background: var(--soft); border-color: transparent; color: var(--muted); }
+  .q .due { flex: none; font-size: 10px; color: var(--muted); }
+  .newq { display: flex; gap: 5px; margin-top: 4px; }
+  .newq input, .newq select { height: 26px; border: 1.5px solid var(--frame); border-radius: 6px; background: var(--white); padding: 0 7px; min-width: 0; }
+  .newq input { flex: 1; }
+  .newq select { max-width: 120px; }
+  .empty { text-align: center; color: var(--muted); padding: 22px 8px; line-height: 1.7; }
+
+  /* badges */
+  .bd { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; }
+  .badge { border: 2px solid var(--frame); border-radius: 9px; padding: 8px 4px 6px; text-align: center; background: linear-gradient(180deg, #fff8d6, var(--white)); box-shadow: 2px 2px 0 color-mix(in srgb, var(--frame) 30%, transparent); }
+  .badge .px { margin: 0 auto 4px; display: block; }
+  .badge b { display: block; font-weight: normal; font-size: 11.5px; }
+  .badge small { color: var(--muted); font-size: 10px; }
+  .badge.lock { background: var(--soft); filter: grayscale(1); opacity: .55; }
+
+  /* fx */
+  .toast { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.6); z-index: 9; padding: 10px 16px; border: 3px solid var(--frame); border-radius: 10px; background: #fff3b8; color: #7a4a00; text-align: center; box-shadow: 4px 4px 0 color-mix(in srgb, var(--frame) 45%, transparent); opacity: 0; animation: pop 1.7s ease forwards; pointer-events: none; white-space: nowrap; }
+  .toast b { display: block; font-weight: normal; font-size: 18px; color: var(--deep); text-shadow: 2px 2px 0 #fff; }
+  .toast.lvup { background: linear-gradient(180deg, #fff, var(--a2)); }
+  @keyframes pop { 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 22% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
+  .spark { position: absolute; z-index: 8; pointer-events: none; color: var(--a); font-size: 14px; animation: fly .9s ease-out forwards; }
+  @keyframes fly { to { transform: translate(var(--dx), var(--dy)) scale(.4); opacity: 0; } }
+  .err { margin: 10px; padding: 9px 11px; border: 2px solid #e0607a; border-radius: 8px; background: #fff0f3; line-height: 1.6; }
+  .loading { padding: 30px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="win" id="win">
+  <div class="tb"><span class="ico" id="tbico"></span><span class="ttl" id="ttl">✧ PLAYER.exe ✧</span><button class="wb" title="최소화">‒</button><button class="wb" title="최대화">□</button><button class="wb x" title="닫기">♥</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="body" id="body"><div class="loading">로딩 중… ✧</div></div>
+</div>
+<script>
+(() => {
+  const QS = new URLSearchParams(location.search), HS = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const P = (k, d = '') => (HS.has(k) ? HS.get(k) : QS.has(k) ? QS.get(k) : d);
+  const HOSTED = !/githack\.com$|^localhost$|^127\./.test(location.hostname) || P('hosted') === '1';
+  const PROXY = (P('proxy') || (HOSTED ? location.origin + '/api' : '')).replace(/\/+$/, '');
+  const TOKEN = P('t');
+  const id32 = (v) => ((v || '').match(/[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [''])[0].replace(/-/g, '');
+  const DBP = id32(P('player')), DBQ = id32(P('quest')), DBL = id32(P('loot'));
+  const DEMO = P('demo') === '1' || !PROXY || !DBQ;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- theme ----------
+  const THEMES = { bubblegum: ['#ff7eb9', '#ffd1e8', '#fff4fa', '#5a2a46'], cherry: ['#ff5c8a', '#ffc2d4', '#fff0f4', '#5c1f33'], lavender: ['#b48cff', '#e6d9ff', '#f8f4ff', '#3f2d63'], sky: ['#5fb8f5', '#cfeaff', '#f3faff', '#1f3e5c'], mint: ['#4fcca8', '#c9f3e7', '#f2fffa', '#1d4a3e'], peach: ['#ff9a70', '#ffe0cf', '#fff7f1', '#5a3324'], lemon: ['#eab930', '#fff0b8', '#fffbea', '#5a4612'], chrome: ['#8c8c9a', '#e4e4ea', '#f7f7f9', '#2a2a33'], midnight: ['#ff7eb9', '#4a2c52', '#231a2a', '#f6e7f0'] };
+  let pal = THEMES[P('theme', 'bubblegum')] || THEMES.bubblegum;
+  const col = P('col').split(',').map((h) => '#' + h.trim().replace('#', '')).filter((h) => /^#[0-9a-f]{3,8}$/i.test(h));
+  if (col.length >= 3) pal = [col[0], col[1], col[2], col[3] || pal[3]];
+  ['--a', '--a2', '--bg', '--ink'].forEach((v, i) => document.documentElement.style.setProperty(v, pal[i]));
+  const n = parseInt(pal[2].slice(1, 7), 16); if ((0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 < 0.4) document.documentElement.classList.add('dark');
+  const FONTS = { galmuri: ["'Galmuri11'", 'https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css'], neodgm: ["'Neo둥근모'", 'https://cdn.jsdelivr.net/npm/@kfonts/neodgm@0.5.0/index.css'], pretendard: ["'Pretendard'", 'https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css'] };
+  const F = FONTS[P('font', 'galmuri')] || FONTS.galmuri;
+  const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = F[1]; document.head.appendChild(lk);
+  document.documentElement.style.setProperty('--font', `${F[0]}, 'Galmuri11', system-ui, sans-serif`);
+
+  // ---------- pixel art ----------
+  const PXM = {
+    floppy: ['kkkkkkkkkkk.', 'kalllklllakk', 'kalllklllaak', 'kalllllllaak', 'kaaaaaaaaaak', 'kaaaaaaaaaak', 'kawwwwwwwwak', 'kawkkkkkkwak', 'kawwwwwwwwak', 'kawkkkkkkwak', 'kawwwwwwwwak', 'kkkkkkkkkkkk'],
+    heart: ['.kk...kk.', 'kaak.kaak', 'kwaakaaak', 'kaaaaaaak', '.kaaaaak.', '..kaaak..', '...kak...', '....k....'],
+    sword: ['.......kk', '......kwk', '.....kwk.', '....kwk..', 'k..kwk...', 'kk.wk....', '.kkk.....', '.kyk.....', 'kyk.k....'],
+    scroll: ['.kkkkkkkk.', 'kywwwwwwyk', 'kkwwwwwwkk', '.kwkkkkwk.', '.kwwwwwwk.', '.kwkkkkwk.', '.kwwwwwwk.', '.kwkkkwwk.', 'kkwwwwwwkk', 'kywwwwwwyk', '.kkkkkkkk.'],
+    book: ['.kkkkkkkk.', 'krrrrrrrrk', 'krwwwwwwrk', 'krrrrrrrrk', 'krrrrrrrrk', 'krrwwrrrrk', 'krrrrrrrrk', 'kwwwwwwwwk', 'kkkkkkkkkk'],
+    fire: ['....k.....', '...kyk....', '...kyyk...', '..kyrryk..', '..kyrryk.k', '.kyrrrryky', '.kyrrwrryk', 'kyrrwwwrrk', 'kyrwwwwrrk', '.kyyyyyyk.', '..kkkkkk..'],
+    coin: ['..kkkkk..', '.kyyyyyk.', 'kyywwyyyk', 'kywyyyyyk', 'kywyyyyyk', 'kyyyyyyyk', 'kyyyyyyyk', '.kyyyyyk.', '..kkkkk..'],
+    star: ['....k....', '...kyk...', 'kkkkykkkk', 'kyyyyyyyk', '.kyyyyyk.', '..kyyyk..', '.kyykyyk.', '.kyk.kyk.', '.kk...kk.'],
+    trophy: ['kkkkkkkkkk', 'kyyyyyyyyk', 'kyywyyyyyk', 'kyywyyyyyk', '.kyyyyyyk.', '..kyyyyk..', '...kyyk...', '...kyyk...', '..kkkkkk..', '..kyyyyk..', '..kkkkkk..'],
+    crown: ['k...k...k', 'kk.kyk.kk', 'kykyyykyk', 'kyyyyyyyk', 'kyrryrryk', 'kyyyyyyyk', 'kkkkkkkkk'],
+    plus: ['...kk...', '...kk...', '...kk...', 'kkkkkkkk', 'kkkkkkkk', '...kk...', '...kk...', '...kk...'],
+    check: ['.......w', '......ww', 'w....ww.', 'ww..ww..', '.wwww...', '..ww....'],
+    bunny: ['....kk....kk....', '...kwwk..kwwk...', '...kwpk..kpwk...', '...kwpk..kpwk...', '...kwwk..kwwk...', '..kkwwkkkkwwkk..', '.kwwwwwwwwwwwwk.', 'kwwwwwwwwwwwwwwk', 'kwwkwwwwwwwkwwwk', 'kwwkwwwwwwwkwwwk', 'kwpwwwwkkwwwwpwk', 'kwwwwwwwwwwwwwwk', '.kwwwwwwwwwwwwk.', '..kkwwwwwwwwkk..', '...kwwkkkkwwk...', '...kkk....kkk...'],
+    cat: ['..k.........k...', '.kak.......kak..', '.kaak.....kaak..', '.kaaakkkkkaaak..', 'kaaaaaaaaaaaaak.', 'kaaaaaaaaaaaaak.', 'kaakkaaaaakkaak.', 'kaakkaaaaakkaak.', 'kappaaaaaaappak.', 'kaaaaakwkaaaaak.', '.kaaaaaaaaaaak..', '..kkaaaaaaakk...', '...kaaaaaaak....', '...kaakkkaak....', '...kkk...kkk....'],
+    witch: ['.......kk.......', '......kddk......', '.....kddddk.....', '....kddyyddk....', '...kddddddddk...', '.kkkkkkkkkkkkkk.', '..khhhhhhhhhhk..', '..khsssssssshk..', '..khsksssskshk..', '..khsssssssshk..', '..khspssssspshk.', '...khsskksshk...', '....kssssssk....', '...kddddddddk...', '..kddkddddkddk..', '..kkk.kkkk.kkk..'],
+    knight: ['....kkkkkkkk....', '...kggggggggk...', '..kggkkkkkkggk..', '..kgkssssssgk...', '..kgksksskskgk..', '..kgkssssssgk...', '..kggkkkkkkggk..', '...kggggggggk...', '..kaaaaaaaaaak..', '.kaayaaaaaayaak.', '.kaaaaaaaaaaaak.', '.kaaaaaaaaaaaak.', '..kaaaakkaaaak..', '..kggk....kggk..', '..kkkk....kkkk..'],
+  };
+  function px(name, s = 1) {
+    const m = PXM[name] || PXM.heart;
+    const C = { k: 'var(--frame)', a: 'var(--a)', l: 'var(--a2)', w: '#fff', y: '#ffd84d', r: '#ff6b8a', p: '#ff9fcf', d: '#7b4bb3', h: '#8a5a44', s: '#ffe3cf', g: '#c6c3cf' };
+    let r = '';
+    m.forEach((row, y) => { let x = 0; while (x < row.length) { const ch = row[x]; if (ch === '.') { x++; continue; } let e = x; while (row[e + 1] === ch) e++; r += `<rect x="${x}" y="${y}" width="${e - x + 1}" height="1" fill="${C[ch] || '#000'}"/>`; x = e + 1; } });
+    const W = Math.max(...m.map((x) => x.length)), H = m.length;
+    return `<svg class="px" viewBox="0 0 ${W} ${H}" width="${W * s}" height="${H * s}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+  }
+  $('tbico').innerHTML = px('floppy');
+
+  // ---------- notion ----------
+  async function api(method, p, body) {
+    const h = { 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json' }; if (TOKEN) h.Authorization = 'Bearer ' + TOKEN;
+    let res; try { res = await fetch(PROXY + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); } catch (e) { throw Object.assign(new Error('서버에 연결하지 못했어요.'), { net: 1 }); }
+    const j = await res.json().catch(() => ({})); if (!res.ok) throw Object.assign(new Error(j.message || res.status), { status: res.status }); return j;
+  }
+  const plain = (a) => (a || []).map((t) => t.plain_text).join('');
+  const dsCache = {};
+  async function ds(db) {
+    if (dsCache[db]) return dsCache[db];
+    let id = db; try { const d = await api('GET', '/v1/databases/' + db); id = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || db; } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
+    const s = await api('GET', '/v1/data_sources/' + id); return (dsCache[db] = { id, props: s.properties || {} });
+  }
+  async function rows(dsId) {
+    const out = []; let cur;
+    for (let i = 0; i < 10; i++) { const r = await api('POST', `/v1/data_sources/${dsId}/query`, Object.assign({ page_size: 100 }, cur ? { start_cursor: cur } : {})); out.push(...(r.results || []).filter((x) => x.object === 'page' && !x.in_trash)); if (!r.has_more) break; cur = r.next_cursor; }
+    return out;
+  }
+  const findProp = (props, type, prefer) => (prefer && props[prefer] && props[prefer].type === type ? prefer : (Object.keys(props).find((k) => props[k].type === type && /완료|done|fin|clear/i.test(k)) || Object.keys(props).find((k) => props[k].type === type)));
+  const titleOf = (pp) => { const k = Object.keys(pp).find((x) => pp[x].type === 'title'); return k ? plain(pp[k].title) : ''; };
+
+  // ---------- game rules ----------
+  const EXP_Q = 10, EXP_L = 30, GOLD_Q = 5, GOLD_L = 15;
+  const need = (lv) => 40 + 20 * lv; // lv → lv+1
+  function levelOf(exp) { let lv = 1, left = exp; while (left >= need(lv)) { left -= need(lv); lv++; } return { lv, cur: left, next: need(lv) }; }
+  const RANKS = [[1, '새싹 모험가'], [3, '견습 탐험가'], [5, '수습 마법사'], [8, '숙련 모험가'], [12, '베테랑 기사'], [16, '대마법사'], [20, '전설의 용사'], [30, '살아있는 전설']];
+  const rankOf = (lv) => RANKS.filter(([l]) => lv >= l).pop()[1];
+  const FORTUNES = ['오늘은 미뤄 둔 퀘스트를 깨기 좋은 날 ✧', '작은 퀘스트 3개가 큰 보스보다 강해요', '물 한 잔 마시면 집중력 +5', '숨겨진 보물이 메모장에 있을지도?', '오늘의 행운 아이템: 형광펜 🖍', '쉬는 것도 레벨업의 일부예요', '첫 퀘스트를 깨면 콤보 보너스!', '오늘은 정리 운이 좋아요. 폴더를 정리해 볼까?', '동료(친구)에게 연락하면 호감도 +10', '어려운 보스는 작게 쪼개서 공략해요'];
+  const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+  let G = null, tab = P('tab', 'status'), showDone = false, chapOpen = {};
+  async function load() {
+    if (DEMO) return demo();
+    const qd = await ds(DBQ);
+    const qdone = findProp(qd.props, 'checkbox', P('qdone'));
+    const groupName = P('qgroup') && qd.props[P('qgroup')] ? P('qgroup') : Object.keys(qd.props).find((k) => qd.props[k].type === 'relation') || Object.keys(qd.props).find((k) => qd.props[k].type === 'select');
+    const gType = groupName ? qd.props[groupName].type : null;
+    const dateName = Object.keys(qd.props).find((k) => qd.props[k].type === 'date');
+    const qr = await rows(qd.id);
+    const quests = qr.map((pg) => { const pp = pg.properties; const g = !groupName || !pp[groupName] ? [] : gType === 'relation' ? (pp[groupName].relation || []).map((x) => x.id) : pp[groupName].select ? [pp[groupName].select.name] : []; return { id: pg.id, title: titleOf(pp), done: !!(qdone && pp[qdone] && pp[qdone].checkbox), g: g[0] || '', due: dateName && pp[dateName] && pp[dateName].date ? pp[dateName].date.start : '', et: pg.last_edited_time }; });
+    const gNames = {};
+    if (gType === 'relation') { const ids = [...new Set(quests.map((q) => q.g).filter(Boolean))]; await Promise.all(ids.map((id) => api('GET', '/v1/pages/' + id).then((p) => (gNames[id] = titleOf(p.properties || {}) || '이름 없는 챕터')).catch(() => (gNames[id] = '???')))); }
+    let loot = { total: 0, done: 0 };
+    if (DBL) { try { const ld = await ds(DBL); const ldone = findProp(ld.props, 'checkbox', P('ldone')); const lr = await rows(ld.id); loot = { total: lr.length, done: lr.filter((x) => ldone && x.properties[ldone] && x.properties[ldone].checkbox).length }; } catch (e) {} }
+    let player = { name: '모험가', cls: '모험가', title: '', avatar: 'bunny', att: 0, streak: 0, last: '', id: null, props: {} };
+    if (DBP) { try { const pd = await ds(DBP); const pr = (await rows(pd.id))[0]; if (pr) { const pp = pr.properties; const sv = (k) => (pp[k] ? (pp[k].type === 'select' ? (pp[k].select || {}).name : pp[k].type === 'rich_text' ? plain(pp[k].rich_text) : pp[k].type === 'number' ? pp[k].number : pp[k].type === 'date' ? (pp[k].date || {}).start : '') : ''); player = { name: titleOf(pp) || '모험가', cls: sv('직업') || '모험가', title: sv('칭호') || '', avatar: ({ 토끼: 'bunny', 고양이: 'cat', 마녀: 'witch', 기사: 'knight' })[sv('아바타')] || 'bunny', att: +sv('출석 EXP') || 0, streak: +sv('연속 출석') || 0, last: sv('마지막 접속') || '', id: pr.id, props: pd.props }; } } catch (e) {} }
+    return { quests, qdone, groupName, gType, gNames, qds: qd.id, qtitle: Object.keys(qd.props).find((k) => qd.props[k].type === 'title'), loot, player };
+  }
+  function demo() {
+    const ch = { a: '메인 퀘스트', b: '사이드 퀘스트', c: '일일 퀘스트' };
+    const qs = [['첫 번째 보스 정보 모으기', 'a', 1], ['지도 펼쳐 보기', 'a', 1], ['던전 입구 찾기', 'a', 0], ['마을 사람에게 말 걸기', 'b', 1], ['물약 3개 만들기', 'b', 0], ['아침 산책', 'c', 1], ['물 한 잔', 'c', 0], ['일기 쓰기', 'c', 0]];
+    const saved = JSON.parse(localStorage.getItem('pd-rpg-demo') || 'null');
+    return { demo: 1, quests: saved || qs.map(([t, g, d], i) => ({ id: 'd' + i, title: t, g, done: !!d, due: '' })), gNames: ch, gType: 'select', loot: { total: 6, done: 2 }, player: { name: '핑크 모험가', cls: '견습 마법사', title: '퀘스트 수집가', avatar: P('avatar', 'witch'), att: 15, streak: 3, last: '', id: null } };
+  }
+  const stats = () => { const qd = G.quests.filter((q) => q.done).length; const exp = qd * EXP_Q + G.loot.done * EXP_L + (G.player.att || 0); return { qd, qt: G.quests.length, exp, gold: qd * GOLD_Q + G.loot.done * GOLD_L, ...levelOf(exp) }; };
+
+  // ---------- render ----------
+  function render() {
+    const T = [['status', 'heart', '상태'], ['quest', 'scroll', '퀘스트'], ['badge', 'trophy', '업적']];
+    $('tabs').innerHTML = T.map(([k, ic, nm]) => `<div class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${px(ic)}${nm}</div>`).join('');
+    $('ttl').textContent = `✧ ${G.player.name}.exe ✧`;
+    $('body').innerHTML = tab === 'quest' ? questHtml() : tab === 'badge' ? badgeHtml() : statusHtml();
+  }
+  function statusHtml() {
+    const s = stats(), p = G.player, f = FORTUNES[(new Date().getDate() + new Date().getMonth() * 7) % FORTUNES.length];
+    const today = todayKey(), checked = p.last === today;
+    const doneToday = G.quests.filter((q) => q.done && q.et && q.et.slice(0, 10) === today).length;
+    return `<div class="st"><div class="ava"><span class="shine" style="left:8px;top:6px">✦</span><span class="shine" style="right:10px;top:30px;animation-delay:.7s">✧</span><div class="spr">${px(p.avatar, 5)}</div><div class="nm">${esc(p.name)}</div><div class="cls">${esc(p.cls)}</div></div>
+      <div><div class="lv"><b>Lv.${s.lv}</b><span class="rk">${esc(rankOf(s.lv))}</span></div><div class="title">${p.title ? '「' + esc(p.title) + '」' : '칭호 없음'}</div>
+      <div class="row"><span>EXP</span><div class="bar"><i style="width:${Math.round((s.cur / s.next) * 100)}%"></i></div><span>${s.cur}/${s.next}</span></div>
+      <div class="row"><span>HP</span><div class="bar hp"><i style="width:${Math.min(100, 40 + doneToday * 20)}%"></i></div><span>오늘 ${doneToday}클리어</span></div>
+      <div class="row"><span>MP</span><div class="bar mp"><i style="width:${s.qt ? Math.round((s.qd / s.qt) * 100) : 0}%"></i></div><span>${s.qd}/${s.qt}</span></div>
+      <div class="stats"><div class="stat">${px('sword')}클리어<b>${s.qd}</b></div><div class="stat">${px('book')}전리품<b>${G.loot.done}</b></div><div class="stat">${px('fire')}연속 출석<b>${p.streak}일</b></div><div class="stat">${px('coin')}골드<b>${s.gold}</b></div></div></div></div>
+      <div class="fortune">${px('star', 2)}<div class="t">${esc(f)}<br><small>오늘의 운세 · 총 EXP ${s.exp}</small></div><button class="btn ${checked ? 'ghost' : ''}" data-a="att" ${checked ? 'disabled' : ''}>${checked ? '출석 완료' : '출석 +5'}</button></div>`;
+  }
+  function chapters() {
+    const map = {};
+    G.quests.forEach((q) => { const k = q.g || '__free'; (map[k] = map[k] || []).push(q); });
+    return Object.entries(map).map(([k, list]) => ({ k, name: k === '__free' ? '자유 퀘스트' : G.gNames[k] || k, list })).sort((a, b) => (a.k === '__free') - (b.k === '__free') || a.name.localeCompare(b.name, 'ko'));
+  }
+  function questHtml() {
+    const chs = chapters();
+    const can = G.demo || P('edit') === '1';
+    let h = `<div class="qtop">${px('scroll', 2)}<span class="grow">진행 중 ${G.quests.filter((q) => !q.done).length} · 완료 ${G.quests.filter((q) => q.done).length}</span><button class="btn ghost" data-a="done">${showDone ? '완료 숨기기' : '완료 보기'}</button></div>`;
+    const vis = chs.map((c) => ({ ...c, show: c.list.filter((q) => showDone || !q.done) })).filter((c) => c.show.length || c.list.length);
+    if (!vis.length) h += `<div class="empty">${px('scroll', 4)}<br>받은 퀘스트가 없어요<br>아래에서 새 퀘스트를 받아 보세요 ✧</div>`;
+    vis.forEach((c) => {
+      const d = c.list.filter((q) => q.done).length, open = chapOpen[c.k] !== false;
+      h += `<div class="chap"><h4 data-chap="${esc(c.k)}">${px('star')}<span>${esc(c.name)}</span><span class="n">${d}/${c.list.length}</span><span class="bar mini"><i style="width:${Math.round((d / c.list.length) * 100)}%"></i></span></h4>`;
+      if (open) h += c.show.length ? c.show.map((q) => `<div class="q ${q.done ? 'done' : ''}"><span class="ckb" data-q="${q.id}">${q.done ? px('check', 2) : ''}</span><span class="nm">${esc(q.title || '이름 없는 퀘스트')}</span>${q.due ? `<span class="due">~${esc(q.due.slice(5))}</span>` : ''}<span class="rw">+${EXP_Q} EXP</span></div>`).join('') : `<div class="q"><span class="nm" style="color:var(--muted)">✧ 모두 클리어!</span></div>`;
+      h += '</div>';
+    });
+    if (can) h += `<div class="newq"><select id="nqg"><option value="">자유 퀘스트</option>${chs.filter((c) => c.k !== '__free').map((c) => `<option value="${esc(c.k)}">${esc(c.name)}</option>`).join('')}</select><input id="nqt" placeholder="새 퀘스트 받기…"><button class="btn" data-a="newq">${px('plus')}받기</button></div>`;
+    return h;
+  }
+  const BADGES = [
+    ['sword', '첫 걸음', '퀘스트 1개 클리어', (s) => s.qd >= 1], ['sword', '퀘스트 헌터', '퀘스트 10개', (s) => s.qd >= 10], ['crown', '퀘스트 마스터', '퀘스트 50개', (s) => s.qd >= 50], ['trophy', '백전노장', '퀘스트 100개', (s) => s.qd >= 100],
+    ['book', '수집가', '전리품 5개', () => G.loot.done >= 5], ['book', '도서관 주인', '전리품 20개', () => G.loot.done >= 20], ['fire', '꾸준함', '3일 연속 출석', () => G.player.streak >= 3], ['fire', '불꽃 의지', '7일 연속 출석', () => G.player.streak >= 7],
+    ['star', '레벨 5', 'Lv.5 달성', (s) => s.lv >= 5], ['star', '레벨 10', 'Lv.10 달성', (s) => s.lv >= 10], ['coin', '부자', '골드 500', (s) => s.gold >= 500], ['crown', '챕터 정복', '한 챕터 모두 클리어', () => chapters().some((c) => c.k !== '__free' && c.list.length >= 3 && c.list.every((q) => q.done))],
+  ];
+  function badgeHtml() {
+    const s = stats(); const got = BADGES.filter((b) => b[3](s)).length;
+    return `<div class="qtop">${px('trophy', 2)}<span class="grow">업적 ${got} / ${BADGES.length}</span></div><div class="bd">${BADGES.map(([ic, nm, d, f]) => { const on = f(s); return `<div class="badge ${on ? '' : 'lock'}">${px(ic, 3)}<b>${on ? esc(nm) : '???'}</b><small>${esc(d)}</small></div>`; }).join('')}</div>`;
+  }
+
+  // ---------- fx ----------
+  function toast(big, small, cls = '') { const t = document.createElement('div'); t.className = 'toast ' + cls; t.innerHTML = `<b>${big}</b>${small}`; $('win').appendChild(t); setTimeout(() => t.remove(), 1800); }
+  function sparks(x, y) { const W = $('win').getBoundingClientRect(); for (let i = 0; i < 10; i++) { const s = document.createElement('span'); s.className = 'spark'; s.textContent = ['✦', '✧', '♥', '★'][i % 4]; const a = (Math.PI * 2 * i) / 10; s.style.left = x - W.left + 'px'; s.style.top = y - W.top + 'px'; s.style.setProperty('--dx', Math.cos(a) * 46 + 'px'); s.style.setProperty('--dy', Math.sin(a) * 46 + 'px'); $('win').appendChild(s); setTimeout(() => s.remove(), 950); } }
+  async function syncPlayer(extra = {}) {
+    if (G.demo || !G.player.id) return;
+    const s = stats(), pr = G.player.props || {}, body = {};
+    const set = (k, v) => { if (pr[k]) body[k] = pr[k].type === 'number' ? { number: v } : pr[k].type === 'rich_text' ? { rich_text: [{ text: { content: String(v) } }] } : pr[k].type === 'date' ? { date: { start: v } } : undefined; if (!body[k]) delete body[k]; };
+    set('레벨', s.lv); set('EXP', s.exp); set('골드', s.gold); set('등급', rankOf(s.lv)); set('클리어', s.qd);
+    Object.entries(extra).forEach(([k, v]) => set(k, v));
+    if (Object.keys(body).length) try { await api('PATCH', '/v1/pages/' + G.player.id, { properties: body }); } catch (e) {}
+  }
+
+  // ---------- events ----------
+  document.addEventListener('click', async (e) => {
+    const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; render(); return; }
+    const ch = e.target.closest('[data-chap]'); if (ch) { chapOpen[ch.dataset.chap] = chapOpen[ch.dataset.chap] === false; render(); return; }
+    const a = e.target.closest('[data-a]');
+    if (a && a.dataset.a === 'done') { showDone = !showDone; render(); return; }
+    if (a && a.dataset.a === 'att') {
+      const p = G.player, y = new Date(Date.now() - 864e5), yk = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      const before = stats().lv; p.streak = p.last === yk ? p.streak + 1 : 1; p.last = todayKey(); p.att = (p.att || 0) + 5;
+      sparks(e.clientX, e.clientY); toast('출석 체크!', `+5 EXP · 연속 ${p.streak}일`); if (stats().lv > before) setTimeout(() => toast(`LEVEL UP!! Lv.${stats().lv}`, rankOf(stats().lv), 'lvup'), 900);
+      render(); if (G.demo) return; await syncPlayer({ '출석 EXP': p.att, '연속 출석': p.streak, '마지막 접속': p.last }); return;
+    }
+    const qb = e.target.closest('[data-q]');
+    if (qb) {
+      const q = G.quests.find((x) => x.id === qb.dataset.q); if (!q) return;
+      if (!G.demo && P('edit') !== '1') { toast('읽기 전용', '설정에서 수정 허용을 켜 주세요'); return; }
+      const before = stats().lv; q.done = !q.done; q.et = new Date().toISOString(); render();
+      if (q.done) { sparks(e.clientX, e.clientY); toast('QUEST CLEAR!', `+${EXP_Q} EXP · +${GOLD_Q} G`); if (stats().lv > before) setTimeout(() => toast(`LEVEL UP!! Lv.${stats().lv}`, rankOf(stats().lv), 'lvup'), 1000); }
+      if (G.demo) { localStorage.setItem('pd-rpg-demo', JSON.stringify(G.quests)); return; }
+      try { await api('PATCH', '/v1/pages/' + q.id, { properties: { [G.qdone]: { checkbox: q.done } } }); syncPlayer(); } catch (er) { q.done = !q.done; render(); toast('저장 실패', esc(er.message)); }
+      return;
+    }
+    if (a && a.dataset.a === 'newq') {
+      const t = $('nqt').value.trim(), g = $('nqg').value; if (!t) { $('nqt').focus(); return; }
+      const q = { id: 'n' + Date.now(), title: t, g, done: false, due: '' }; G.quests.push(q); render(); toast('퀘스트 수락!', esc(t));
+      if (G.demo) { localStorage.setItem('pd-rpg-demo', JSON.stringify(G.quests)); return; }
+      const props = { [G.qtitle]: { title: [{ text: { content: t } }] } };
+      if (g && G.groupName) props[G.groupName] = G.gType === 'relation' ? { relation: [{ id: g }] } : { select: { name: g } };
+      try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: G.qds }, properties: props }); q.id = pg.id; } catch (er) { G.quests.splice(G.quests.indexOf(q), 1); render(); toast('실패', esc(er.message)); }
+    }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'nqt') document.querySelector('[data-a="newq"]').click(); });
+
+  (async () => {
+    try { G = await load(); render(); if (!G.demo) syncPlayer(); }
+    catch (e) { $('body').innerHTML = `<div class="err">⚠ ${e.status === 401 ? 'API 키가 맞지 않아요.' : e.status === 404 ? 'DB를 찾을 수 없어요. DB에 통합을 연결했는지 확인해 주세요.' : esc(e.message)}</div>`; }
+  })();
+})();
+</script>
+</body>
+</html>
