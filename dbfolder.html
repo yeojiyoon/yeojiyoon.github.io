@@ -370,9 +370,16 @@
   function openPage(it, how = OPEN) {
     if (!it.url) { dialog('미리보기', '내 DB를 연결하면 누른 파일의 노션 페이지가 열려요 ✧', '📄'); return; }
     if (how === 'web') { window.open(it.url, '_blank', 'noopener'); return; }
-    // 노션 앱 링크(notion://)를 새 창으로 열면, 노션 앱이 받아서 앱 안에서 열어요.
-    // 노션 임베드는 바깥 화면 이동이 막혀 있어서 새 창 방식만 통과해요.
+    // 노션 앱 링크(notion://)를 노션 앱에 넘겨요.
+    // · 폰 · 태블릿 노션 앱: 새 창을 열면 위젯 주소를 브라우저로 열어 버려서, 보이지 않는 작은 창으로 앱 링크만 넘겨요.
+    // · 컴퓨터: 노션 임베드는 바깥 화면 이동이 막혀 있어 새 창으로 넘겨요.
     const appUrl = it.url.replace(/^https?:\/\//, 'notion://');
+    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+    if (mobile || how === 'frame') {
+      const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;border:0;left:-9px;top:-9px';
+      f.src = appUrl; document.body.appendChild(f); setTimeout(() => f.remove(), 4000);
+      return;
+    }
     let w = null;
     try { w = window.open(appUrl, '_blank'); } catch (e) {}
     if (!w) { const a = document.createElement('a'); a.href = appUrl; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }

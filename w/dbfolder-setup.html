@@ -327,7 +327,7 @@
     if ($('openMode').value === 'web') q.set('open', 'web');
     let url = base + '?' + q.toString().replace(/%2C/g, ',');
     const tok = $('token').value.trim();
-    if (live && tok && ($('putKey').checked || forPreview)) url += '#t=' + encodeURIComponent(tok);
+    if (live && tok && ($('putKey').checked || forPreview)) url += '&t=' + encodeURIComponent(tok);
     return url;
   }
   let lastPv = '';
