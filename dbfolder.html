@@ -379,7 +379,7 @@
       const showCat = S.cat && (path === ALL || path == null || q);
       const hasLk = list.some((x) => x.lk);
       if (!list.length) html = `<div class="empty">🔍 찾는 파일이 없어요<br><span style="font-size:11px">검색어나 체크 필터를 바꿔 보세요</span></div>`;
-      else if (view === 'icon') html = `<div class="grid">${list.map((it) => `<div class="it ${sel === it.id ? 'on' : ''}" data-id="${it.id}" title="${esc(it.title)}"><div class="pic">${file()}${it.icon ? `<span class="em">${esc(it.icon)}</span>` : ''}${lkb(it)}</div><div class="nm">${esc(it.title || '제목 없음')}</div>${S.checks.length ? `<div class="cks">${S.checks.map((c) => ckBox(it, c)).join('')}</div>` : ''}</div>`).join('')}</div>`;
+      else if (view === 'icon') html = `<div class="grid">${list.map((it) => `<div class="it ${sel === it.id ? 'on' : ''}" data-id="${it.id}" title="${esc(it.title)}"><div class="pic">${file()}${it.icon ? `<span class="em">${esc(it.icon)}</span>` : ''}</div><div class="nm">${esc(it.title || '제목 없음')}</div>${S.checks.length ? `<div class="cks">${S.checks.map((c) => ckBox(it, c)).join('')}</div>` : ''}</div>`).join('')}</div>`;
       else html = `<table class="ls"><thead><tr><th>이름</th>${showCat ? `<th>${esc(S.cat.name)}</th>` : ''}${S.checks.map((c) => `<th class="c">${esc(c)}</th>`).join('')}${hasLk ? '<th class="c">링크</th>' : ''}</tr></thead><tbody>${list.map((it) => `<tr class="${sel === it.id ? 'on' : ''}" data-id="${it.id}"><td><span class="ni">${it.icon ? `<span>${esc(it.icon)}</span>` : file()}<span>${esc(it.title || '제목 없음')}</span></span></td>${showCat ? `<td>${it.cats.map((c) => `<span class="tag">${esc(c)}</span>`).join(' ')}</td>` : ''}${S.checks.map((c) => `<td class="c">${ckBox(it, c)}</td>`).join('')}${hasLk ? `<td class="c">${lkb(it)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
       setStatus(list.length + '개 개체', list);
     }
@@ -675,7 +675,7 @@
       const k = m.dataset.m;
       if (k === 'view') { $('viewbtn').click(); }
       else if (k === 'file') refresh(true);
-      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누르면 미리보기 창이 떠요. 📕 배지는 PDF · 링크로 바로 가요.<br>🖱 오른쪽 클릭(태블릿은 길게 누르기)으로 이름 바꾸기 · 새 파일 · 삭제 · 속성.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
+      else if (k === 'help') dialog('도움말', '📁 폴더를 누르면 안으로 들어가요.<br>📄 파일을 누르면 미리보기 창이 떠요. 맨 위 바로가기 줄에서 PDF · 링크를 열 수 있어요.<br>🖱 오른쪽 클릭(태블릿은 길게 누르기)으로 이름 바꾸기 · 새 파일 · 삭제 · 속성.<br>♥ 칸은 체크박스 속성이에요' + (EDIT || S.demo ? ' (눌러서 바꿀 수 있어요).' : '.'), '💡');
       else if (k === 'fav') { ckf = ckf === 'y' ? '' : 'y'; render(); }
       else if (k === 'edit') { $('q').focus(); }
     }
