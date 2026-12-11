@@ -64,7 +64,8 @@
   .it:hover { background: color-mix(in srgb, var(--a2) 45%, transparent); }
   .it.on { background: color-mix(in srgb, var(--a2) 85%, #fff); border-color: var(--frame); }
   .it .pic { width: 46px; height: 40px; position: relative; display: grid; place-items: center; }
-  .it .pic svg { filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--frame) 30%, transparent)); }
+  .it .pic svg { width: 46px; height: 40px; filter: drop-shadow(1px 1px 0 color-mix(in srgb, var(--frame) 35%, transparent)); }
+  .empty svg:not(.px) { width: 46px; height: 40px; }
   .px { flex: none; vertical-align: -2px; }
   .btn .px { vertical-align: middle; }
   .it .pic .em { position: absolute; font-size: 15px; top: 13px; }
@@ -141,6 +142,7 @@
   .plinks a.btn { height: 24px; text-decoration: none; color: inherit; font-size: 11.5px; max-width: 100%; }
   .plinks a.btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
   .plinks a.btn.pdf { background: linear-gradient(180deg, color-mix(in srgb, var(--a) 45%, #fff), var(--a)); color: #fff; text-shadow: 0 1px 0 var(--deep); }
+  .pg-ic svg { width: 44px; height: 38px; }
   .pg-ic { font-size: 30px; line-height: 1; }
   .pg-t { font-size: 18px; margin: 4px 0 8px; color: var(--deep); word-break: break-all; }
   .pg-props { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 11.5px; padding: 6px 0 10px; margin-bottom: 8px; border-bottom: 1.5px dotted color-mix(in srgb, var(--frame) 40%, transparent); }
@@ -278,8 +280,11 @@
     const W = Math.max(...m.map((x) => x.length)), H = m.length;
     return `<svg class="px ${o.cls || ''}" viewBox="0 0 ${W} ${H}" width="${W * sc}" height="${H * sc}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
   }
-  const folder = (c, sc = 3) => px('folder', { c: c || 'var(--a)', s: sc });
-  const file = (sc = 3) => px('file', { s: sc });
+  const vFolder = (c) => { c = c || 'var(--a)'; return `<svg viewBox="0 0 48 40"><path d="M3 9a3 3 0 0 1 3-3h12.5l4 4H42a3 3 0 0 1 3 3v3H3z" fill="color-mix(in srgb, ${c} 70%, #000 8%)" stroke="var(--frame)" stroke-width="1.4"/><rect x="3" y="13" width="42" height="24" rx="3" fill="${c}" stroke="var(--frame)" stroke-width="1.4"/><rect x="6" y="15.5" width="36" height="6" rx="2.5" fill="#fff" opacity=".5"/><path d="M38 26l1.2 2.6 2.6 1.2-2.6 1.2L38 33.6l-1.2-2.6-2.6-1.2 2.6-1.2z" fill="#fff" opacity=".9"/></svg>`; };
+  const vFile = () => `<svg viewBox="0 0 48 40"><path d="M12 2h17l9 9v27H12z" fill="#fff" stroke="var(--frame)" stroke-width="1.4" stroke-linejoin="round"/><path d="M29 2v9h9" fill="var(--a2)" stroke="var(--frame)" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 17h17M16 22h17M16 27h12" stroke="var(--a)" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>`;
+  // 큰 아이콘(sc 3)은 매끈한 벡터, 작은 아이콘은 도트
+  const folder = (c, sc = 3) => (sc >= 3 ? vFolder(c) : px('folder', { c: c || 'var(--a)', s: sc }));
+  const file = (sc = 3) => (sc >= 3 ? vFile() : px('file', { s: sc }));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (id) => document.getElementById(id);
 
@@ -546,7 +551,7 @@
       const rows = []; if (S.cat) rows.push([S.cat.name, it.cats.join(', ') || '분류 없음']);
       S.checks.forEach((c) => rows.push([c, it.ck[c] ? '♥ 완료' : '♡ 아직']));
       Object.entries(it.pv || {}).forEach(([k, v]) => { if ((!S.cat || k !== S.cat.name) && !S.checks.includes(k)) rows.push([k, v]); });
-      return `<div class="pg-ic">${it.icon ? esc(it.icon) : px('file', { s: 3 })}</div><div class="pg-t">${esc(it.title || '제목 없음')}</div>${rows.length ? `<div class="pg-props">${rows.map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}</div>` : ''}`;
+      return `<div class="pg-ic">${it.icon ? esc(it.icon) : vFile()}</div><div class="pg-t">${esc(it.title || '제목 없음')}</div>${rows.length ? `<div class="pg-props">${rows.map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}</div>` : ''}`;
     };
     const body = w.querySelector('.pbody');
     const load = async () => {
