@@ -69,7 +69,7 @@
 <body>
 <div class="win" id="win">
   <div class="tb"><span class="ico" id="tbico"></span><span class="ttl" id="ttl">TO DO</span><button class="wb" tabindex="-1">‒</button><button class="wb" tabindex="-1">□</button><button class="wb x" tabindex="-1">♥</button></div>
-  <div class="tools"><span id="fico"></span><select class="sel" id="proj"></select><button class="btn" id="hide" title="완료 숨기기">♥</button><button class="btn" id="re" title="새로고침"></button></div>
+  <div class="tools"><span id="fico"></span><select class="sel" id="proj"></select><span id="tsp" style="flex:1;display:none"></span><button class="btn" id="hide" title="완료 숨기기">♥</button><button class="btn" id="re" title="새로고침"></button></div>
   <div class="main" id="list"><div class="empty">LOADING…</div></div>
   <div class="add"><span id="pico"></span><input id="nw" placeholder="할 일 추가 (Enter)" enterkeyhint="done"></div>
   <div class="st"><span class="cell grow" id="cnt">—</span><span class="bar"><i id="pb" style="width:0"></i></span><span class="cell" id="pct">♥ 0%</span></div>
@@ -145,6 +145,7 @@
   }
   function fillProj() {
     $('proj').innerHTML = (S.rel ? projects.map((p) => `<option value="${p.id}">${esc(p.name)}${p.st === '완료' ? ' ✓' : ''}</option>`).join('') : '') + '<option value="*">전체</option>';
+    $('proj').style.display = S.rel && projects.length ? '' : 'none'; $('fico').style.display = $('proj').style.display; $('tsp').style.display = $('proj').style.display ? '' : 'none';
     $('proj').value = cur; if (P('project')) $('proj').disabled = projects.length > 0 && !!projects.find((p) => p.id === cur);
   }
   async function loadItems() {

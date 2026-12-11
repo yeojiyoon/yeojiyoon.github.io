@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TO DO 위젯 만들기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+  :root { --a: #ff7eb9; --a2: #ffd1e8; --ink: #5a2a46; --deep: color-mix(in srgb, var(--a) 72%, #3a0f2a); --frame: color-mix(in srgb, var(--a) 80%, var(--ink)); --soft: color-mix(in srgb, var(--a2) 60%, #fff); --muted: color-mix(in srgb, var(--ink) 60%, #fff); --face: color-mix(in srgb, var(--a2) 30%, #fff); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: 'Galmuri11', system-ui, sans-serif; color: var(--ink); font-size: 13px; line-height: 1.6; background-color: var(--soft); background-image: radial-gradient(color-mix(in srgb, var(--a) 35%, transparent) 1.2px, transparent 1.4px); background-size: 22px 22px; padding: 22px 14px 40px; -webkit-font-smoothing: none; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .hero { max-width: 1080px; margin: 0 auto 16px; text-align: center; }
+  .hero h1 { margin: 0; font-size: 22px; font-weight: normal; color: var(--deep); text-shadow: 2px 2px 0 #fff; }
+  .wrap { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } .sticky { position: static !important; } }
+  .win { background: var(--face); border: 2px solid var(--frame); border-radius: 12px 12px 8px 8px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--frame) 40%, transparent); overflow: hidden; margin-bottom: 16px; }
+  .tb { height: 28px; display: flex; align-items: center; padding: 0 10px; color: #fff; position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--a) 55%, #fff) 0%, var(--a) 52%, var(--deep) 100%); border-bottom: 2px solid var(--frame); }
+  .tb::before { content: ''; position: absolute; left: 4px; right: 4px; top: 2px; height: 10px; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.08)); }
+  .tb span { position: relative; text-shadow: 1px 1px 0 var(--deep); }
+  .in { padding: 12px 14px 14px; }
+  .btn { height: 28px; padding: 0 12px; border-radius: 8px; border: 1.5px solid var(--frame); background: linear-gradient(180deg, #fff 0%, var(--a2) 100%); cursor: pointer; white-space: nowrap; }
+  .btn.main { background: linear-gradient(180deg, color-mix(in srgb, var(--a) 50%, #fff), var(--a)); color: #fff; text-shadow: 0 1px 0 var(--deep); }
+  .btn:active { transform: translate(1px, 1px); }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .inp, select.inp { width: 100%; height: 30px; border-radius: 7px; border: 1.5px solid var(--frame); background: #fff; padding: 0 9px; outline: none; }
+  .row .inp { flex: 1; min-width: 0; }
+  .field { margin: 9px 0; } .field label { display: block; margin-bottom: 3px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .msg { margin-top: 8px; padding: 6px 10px; border-radius: 7px; border: 1.5px dashed var(--frame); background: #fff; display: none; } .msg.show { display: block; }
+  .msg.ok { border-style: solid; border-color: #4fb487; background: #eafaf2; } .msg.err { border-style: solid; border-color: #e0607a; background: #fff0f3; }
+  .list { display: none; margin-top: 10px; border: 2px solid var(--frame); border-radius: 8px; overflow: hidden; background: #fff; } .list.show { display: block; }
+  .list .q { padding: 5px 8px; background: linear-gradient(180deg, #fff, var(--a2)); border-bottom: 1.5px solid var(--frame); }
+  .list .q input { width: 100%; height: 24px; border: 1.5px solid var(--frame); border-radius: 12px; padding: 0 9px; outline: 0; }
+  .dbs { max-height: 220px; overflow: auto; }
+  .dbi { display: flex; gap: 8px; padding: 6px 10px; border-bottom: 1px dotted color-mix(in srgb, var(--frame) 30%, transparent); cursor: pointer; }
+  .dbi:hover { background: var(--soft); } .dbi.on { background: var(--a); color: #fff; }
+  .dbi .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dbi .s { font-size: 11px; opacity: .7; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .ctab { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; }
+  .sw { border: 2px solid transparent; border-radius: 9px; padding: 4px; cursor: pointer; background: #fff; text-align: center; font-size: 12px; }
+  .sw.on { border-color: var(--frame); box-shadow: 2px 2px 0 color-mix(in srgb, var(--frame) 40%, transparent); }
+  .sw .mini { height: 26px; border-radius: 6px; overflow: hidden; display: flex; border: 1.5px solid #0002; } .sw .mini i { flex: 1; }
+  .sticky { position: sticky; top: 14px; }
+  .pv { height: 420px; border: 0; width: 100%; display: block; background: transparent; }
+  textarea.out { width: 100%; height: 84px; resize: vertical; border-radius: 7px; border: 1.5px solid var(--frame); background: #fff; padding: 8px; font: 11px/1.45 'GalmuriMono11', ui-monospace, monospace; word-break: break-all; }
+  .warn { margin-top: 8px; padding: 7px 10px; border-radius: 7px; background: #fff7d6; border: 1.5px solid #e0b443; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="hero"><h1>✧ TO DO 위젯 만들기 ✧</h1></div>
+<div class="wrap">
+  <div>
+    <div class="win"><div class="tb"><span>1 · API 키</span></div><div class="in">
+      <div class="row"><input class="inp" id="token" type="password" placeholder="ntn_… 또는 secret_…" autocomplete="off"><button class="btn main" id="load">DB 불러오기</button></div>
+      <div class="muted" style="margin-top:4px">통합(Integration)을 할 일 DB가 있는 페이지에 연결해 두세요.</div>
+      <div class="msg" id="msg"></div>
+      <div class="list" id="list"><div class="q"><input id="q" placeholder="DB 이름 검색"></div><div class="dbs" id="dbs"></div></div>
+    </div></div>
+    <div class="win" id="opt" style="display:none"><div class="tb"><span>2 · 속성</span></div><div class="in">
+      <div class="grid2">
+        <div class="field"><label>완료 체크박스</label><select class="inp" id="check"></select></div>
+        <div class="field"><label>순서 저장 (숫자)</label><select class="inp" id="order"></select></div>
+        <div class="field"><label>프로젝트 연결 (선택)</label><select class="inp" id="rel"></select></div>
+        <div class="field"><label>창 제목</label><input class="inp" id="title" value="TO DO"></div>
+      </div>
+      <div class="muted" id="ordnote"></div>
+    </div></div>
+    <div class="win" id="look" style="display:none"><div class="tb"><span>3 · 색 · 글꼴</span></div><div class="in">
+      <div class="ctab" id="ctab"></div>
+      <div class="field" style="margin-top:10px"><label>글꼴</label><select class="inp" id="font"><option value="galmuri">갈무리</option><option value="neodgm">둥근모</option></select></div>
+    </div></div>
+  </div>
+  <div class="sticky">
+    <div class="win"><div class="tb"><span>미리보기</span></div><div class="in" style="padding:8px"><iframe class="pv" id="pv"></iframe></div></div>
+    <div class="win"><div class="tb"><span>4 · 임베드 링크</span></div><div class="in">
+      <textarea class="out" id="out" readonly placeholder="DB를 고르면 링크가 만들어져요"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn main" id="copy">링크 복사</button><span class="muted" id="copied"></span></div>
+      <div class="muted" style="margin-top:6px">노션에서 <b>/임베드</b> → 링크 붙여 넣기</div>
+      <div class="warn">링크에 API 키가 들어 있어요. 공개 페이지나 스크린샷에 올리지 마세요.</div>
+    </div></div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id), esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const QP = new URLSearchParams(location.search);
+  const PROXY = (QP.get('proxy') || location.origin + '/api').replace(/\/+$/, '');
+  const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
+  const THEMES = { bubblegum: ['#ff7eb9', '#ffd1e8', '#fff4fa', '#5a2a46'], cherry: ['#ff5c8a', '#ffc2d4', '#fff0f4', '#5c1f33'], lavender: ['#b48cff', '#e6d9ff', '#f8f4ff', '#3f2d63'], sky: ['#5fb8f5', '#cfeaff', '#f3faff', '#1f3e5c'], mint: ['#4fcca8', '#c9f3e7', '#f2fffa', '#1d4a3e'], peach: ['#ff9a70', '#ffe0cf', '#fff7f1', '#5a3324'], lemon: ['#eab930', '#fff0b8', '#fffbea', '#5a4612'], chrome: ['#8c8c9a', '#e4e4ea', '#f7f7f9', '#2a2a33'], midnight: ['#ff7eb9', '#4a2c52', '#231a2a', '#f6e7f0'] };
+  const TN = { bubblegum: '버블껌', cherry: '체리', lavender: '라벤더', sky: '하늘', mint: '민트', peach: '피치', lemon: '레몬', chrome: '크롬', midnight: '미드나잇' };
+  let theme = 'bubblegum', DBS = [], db = null;
+  $('ctab').innerHTML = Object.entries(THEMES).map(([k, c]) => `<div class="sw ${k === theme ? 'on' : ''}" data-t="${k}"><div class="mini">${c.map((x) => `<i style="background:${x}"></i>`).join('')}</div>${TN[k]}</div>`).join('');
+  $('ctab').onclick = (e) => { const s = e.target.closest('[data-t]'); if (!s) return; theme = s.dataset.t; document.querySelectorAll('.sw').forEach((x) => x.classList.toggle('on', x === s)); upd(); };
+  const msg = (t, h) => { $('msg').className = 'msg show ' + t; $('msg').innerHTML = h; };
+  async function api(m, p, b) { const h = { 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json', Authorization: 'Bearer ' + $('token').value.trim() }; let r; try { r = await fetch(PROXY + p, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); } catch (e) { throw Object.assign(new Error('서버에 연결하지 못했어요.'), { net: 1 }); } const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.message || r.status), { status: r.status }); return j; }
+  const plain = (a) => (a || []).map((t) => t.plain_text).join('');
+  $('load').onclick = async () => {
+    if (!$('token').value.trim()) return msg('err', 'API 키를 넣어 주세요.');
+    msg('', '찾는 중…');
+    try { DBS = []; let cur; for (let i = 0; i < 5; i++) { const r = await api('POST', '/v1/search', Object.assign({ filter: { property: 'object', value: 'data_source' }, page_size: 100 }, cur ? { start_cursor: cur } : {})); for (const d of r.results || []) { if (d.in_trash || d.archived) continue; const id = ((d.parent && d.parent.database_id) || d.id).replace(/-/g, ''); if (!DBS.some((x) => x.id === id)) DBS.push({ id, t: plain(d.title) || '제목 없는 DB', props: d.properties || {} }); } if (!r.has_more) break; cur = r.next_cursor; }
+      DBS.sort((a, b) => a.t.localeCompare(b.t, 'ko')); $('list').classList.add('show'); draw(); msg('ok', `DB ${DBS.length}개를 찾았어요. 할 일 DB를 눌러 주세요.`);
+    } catch (e) { msg('err', e.status === 401 ? 'API 키가 맞지 않아요.' : esc(e.message)); }
+  };
+  const draw = () => { const q = $('q').value.trim().toLowerCase(); $('dbs').innerHTML = DBS.filter((d) => !q || d.t.toLowerCase().includes(q)).map((d) => `<div class="dbi ${db && db.id === d.id ? 'on' : ''}" data-id="${d.id}"><span class="t">${esc(d.t)}</span><span class="s">${Object.keys(d.props).length}개 속성</span></div>`).join('') || '<div class="dbi">없음</div>'; };
+  $('q').oninput = draw;
+  $('dbs').onclick = (e) => {
+    const r = e.target.closest('[data-id]'); if (!r) return; db = DBS.find((d) => d.id === r.dataset.id); draw();
+    const P = db.props, of = (type) => Object.keys(P).filter((k) => P[k].type === type);
+    const opt = (list, re, none) => (none ? `<option value="">${none}</option>` : '') + list.map((k) => `<option ${re && re.test(k) ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const cks = of('checkbox'); $('check').innerHTML = cks.length ? opt(cks.sort((a, b) => /완료|done/i.test(b) - /완료|done/i.test(a))) : '<option value="">(체크박스 없음)</option>';
+    const nums = of('number'); $('order').innerHTML = opt(nums, /정렬|순서|order/i, '이 기기에만 저장');
+    if (!nums.some((k) => /정렬|순서|order/i.test(k))) $('order').value = '';
+    $('rel').innerHTML = opt(of('relation'), null, '연결 안 함');
+    $('ordnote').textContent = nums.length ? '' : '숫자 속성(예: 「정렬 순서」)을 DB에 만들면 순서가 노션에 저장돼요.';
+    $('opt').style.display = $('look').style.display = ''; upd();
+  };
+  ['check', 'order', 'rel', 'title', 'font'].forEach((id) => ($(id).oninput = $(id).onchange = upd));
+  function link(preview) {
+    if (!db) return ''; const q = new URLSearchParams(); q.set('db', db.id);
+    if ($('rel').value) q.set('rel', $('rel').value); if ($('check').value) q.set('check', $('check').value); if ($('order').value) q.set('order', $('order').value);
+    q.set('theme', theme); q.set('font', $('font').value); if ($('title').value.trim() && $('title').value.trim() !== 'TO DO') q.set('title', $('title').value.trim());
+    if (QP.get('proxy')) q.set('proxy', PROXY);
+    q.set('t', $('token').value.trim()); return BASE + 'tasks.html?' + q.toString();
+  }
+  let tm; function upd() { const u = link(); $('out').value = u; clearTimeout(tm); tm = setTimeout(() => { $('pv').src = u || BASE + 'tasks.html?demo=1&theme=' + theme; }, 300); }
+  $('copy').onclick = () => { if (!$('out').value) return; navigator.clipboard.writeText($('out').value).then(() => ($('copied').textContent = '복사했어요!'), () => { $('out').select(); document.execCommand('copy'); $('copied').textContent = '복사했어요!'; }); setTimeout(() => ($('copied').textContent = ''), 2000); };
+  $('pv').src = BASE + 'tasks.html?demo=1';
+})();
+</script>
+</body>
+</html>
