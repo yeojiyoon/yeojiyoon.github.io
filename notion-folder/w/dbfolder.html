@@ -680,7 +680,7 @@
     const setv = (c, v) => (c.type === 'relation' ? { relation: [{ id: v }] } : c.type === 'multi_select' ? { multi_select: [{ name: v }] } : { [c.type]: { name: v } });
     if (where && S.cat) props[S.cat.name] = setv(S.cat, where);
     if (wsub && S.sub) props[S.sub.name] = setv(S.sub, wsub);
-    try { const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: S.ds }, properties: props }); it.id = pg.id; it.url = pg.url; sel = pg.id; render(); store.set('cache', S); }
+    try { const body = { parent: { type: 'data_source_id', data_source_id: S.ds }, properties: props }; let pg; try { pg = await api('POST', '/v1/pages', Object.assign({ template: { type: 'default' } }, body)); } catch (e1) { if (e1.status !== 400) throw e1; pg = await api('POST', '/v1/pages', body); } it.id = pg.id; it.url = pg.url; sel = pg.id; render(); store.set('cache', S); }
     catch (e) { S.items.splice(S.items.indexOf(it), 1); render(); dialog('새 파일 실패', errMsg(e)); }
   }
   function propsOf(it) {
