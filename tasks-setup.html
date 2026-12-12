@@ -60,6 +60,7 @@
       <div class="grid2">
         <div class="field"><label>완료 체크박스</label><select class="inp" id="check"></select></div>
         <div class="field"><label>순서 저장 (숫자)</label><select class="inp" id="order"></select></div>
+        <div class="field"><label>날짜 (노션 캘린더 연동)</label><select class="inp" id="date"></select></div>
         <div class="field"><label>프로젝트 연결 (선택)</label><select class="inp" id="rel"></select></div>
         <div class="field"><label>창 제목</label><input class="inp" id="title" value="TO DO"></div>
       </div>
@@ -111,13 +112,14 @@
     const nums = of('number'); $('order').innerHTML = opt(nums, /정렬|순서|order/i, '이 기기에만 저장');
     if (!nums.some((k) => /정렬|순서|order/i.test(k))) $('order').value = '';
     $('rel').innerHTML = opt(of('relation'), null, '연결 안 함');
+    $('date').innerHTML = opt(of('date'), /기한|마감|날짜|일정|due|date/i, '날짜 안 씀'); if (of('date').length) $('date').value = of('date').find((k) => /기한|마감|날짜|일정|due|date/i.test(k)) || of('date')[0];
     $('ordnote').textContent = nums.length ? '' : '숫자 속성(예: 「정렬 순서」)을 DB에 만들면 순서가 노션에 저장돼요.';
     $('opt').style.display = $('look').style.display = ''; upd();
   };
-  ['check', 'order', 'rel', 'title', 'font'].forEach((id) => ($(id).oninput = $(id).onchange = upd));
+  ['check', 'order', 'rel', 'date', 'title', 'font'].forEach((id) => ($(id).oninput = $(id).onchange = upd));
   function link(preview) {
     if (!db) return ''; const q = new URLSearchParams(); q.set('db', db.id);
-    if ($('rel').value) q.set('rel', $('rel').value); if ($('check').value) q.set('check', $('check').value); if ($('order').value) q.set('order', $('order').value);
+    if ($('rel').value) q.set('rel', $('rel').value); if ($('check').value) q.set('check', $('check').value); if ($('order').value) q.set('order', $('order').value); q.set('date', $('date').value || '-');
     q.set('theme', theme); q.set('font', $('font').value); if ($('title').value.trim() && $('title').value.trim() !== 'TO DO') q.set('title', $('title').value.trim());
     if (QP.get('proxy')) q.set('proxy', PROXY);
     q.set('t', $('token').value.trim()); return BASE + 'tasks.html?' + q.toString();

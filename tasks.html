@@ -42,6 +42,16 @@
   .tx { flex: 1; min-width: 0; padding: 2px 3px; border-radius: 4px; word-break: break-all; outline: none; cursor: text; line-height: 1.45; }
   .tx:focus { background: var(--soft); box-shadow: 0 0 0 1.5px var(--frame); }
   .row.done .tx { text-decoration: line-through; color: var(--muted); }
+  .dtb { flex: none; height: 20px; min-width: 22px; padding: 0 5px; border: 1.5px solid transparent; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; white-space: nowrap; opacity: .55; }
+  .row:hover .dtb, .dtb.has { opacity: 1; } .dtb.has { border-color: color-mix(in srgb, var(--frame) 45%, transparent); background: var(--soft); color: var(--ink); }
+  .dtb.today { background: var(--a2); border-color: var(--frame); color: var(--deep); } .dtb.over { background: #ffe0e6; border-color: #e0607a; color: #b8304a; }
+  @media (hover: none) { .dtb { opacity: .8; } }
+  .dtp { position: absolute; z-index: 10; right: 8px; width: 214px; background: var(--face); border: 2px solid var(--frame); border-radius: 10px; box-shadow: 3px 3px 0 color-mix(in srgb, var(--frame) 45%, transparent); overflow: hidden; }
+  .dtp .tb { height: 22px; } .dtp .bd { padding: 8px; display: grid; gap: 6px; }
+  .dtp .qk { display: flex; gap: 4px; flex-wrap: wrap; } .dtp .qk .btn { height: 22px; padding: 0 7px; font-size: 11px; }
+  .dtp input { height: 26px; border: 1.5px solid var(--frame); border-radius: 6px; background: var(--white); padding: 0 6px; width: 100%; }
+  .dtp .r { display: flex; gap: 5px; align-items: center; } .dtp .r label { display: flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; } .dtp .r input[type=checkbox] { width: auto; height: auto; accent-color: var(--a); }
+  .dtp .ok { display: flex; gap: 5px; justify-content: flex-end; }
   .del { flex: none; width: 20px; height: 20px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 5px; display: grid; place-items: center; opacity: 0; }
   .row:hover .del, .row:focus-within .del { opacity: 1; }
   @media (hover: none) { .del { opacity: .5; } }
@@ -107,6 +117,7 @@
     grip: ['kk.kk', 'kk.kk', '.....', 'kk.kk', 'kk.kk', '.....', 'kk.kk', 'kk.kk'],
     plus: ['...kk...', '...kk...', '...kk...', 'kkkkkkkk', 'kkkkkkkk', '...kk...', '...kk...', '...kk...'],
     x: ['kk....kk', '.kk..kk.', '..kkkk..', '...kk...', '..kkkk..', '.kk..kk.', 'kk....kk'],
+    cal: ['.k...k..', 'kkkkkkkk', 'k......k', 'k.k.k.kk', 'k......k', 'k.k.k.kk', 'kkkkkkkk'],
     reload: ['...kkkk.k.', '..kaaaakak', '.kak..kaak', 'kak...kkkk', 'kak.......', 'kak.......', 'kak....kak', '.kak..kak.', '..kaaaak..', '...kkkk...'],
   };
   const px = (name, s = 1, k = 'var(--frame)') => { const m = PXM[name]; const C = { k, a: 'var(--a)', l: 'var(--a2)', w: '#fff' }; let r = ''; m.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${C[ch]}"/>`; })); return `<svg class="px" viewBox="0 0 ${m[0].length} ${m.length}" width="${m[0].length * s}" height="${m.length * s}" shape-rendering="crispEdges">${r}</svg>`; };
@@ -131,7 +142,7 @@
     let ds = DBID; try { const d = await api('GET', '/v1/databases/' + DBID); ds = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || DBID; } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
     const sc = await api('GET', '/v1/data_sources/' + ds), pr = sc.properties || {};
     const find = (type, want, re) => (want && pr[want] && pr[want].type === type ? want : Object.keys(pr).find((k) => pr[k].type === type && re && re.test(k)) || Object.keys(pr).find((k) => pr[k].type === type));
-    S = { ds, props: pr, tt: find('title'), ck: find('checkbox', P('check'), /완료|done|clear/i), rel: find('relation', P('rel'), /프로젝트|project|연구/i), ord: find('number', P('order'), /정렬|순서|order|sort/i) };
+    S = { ds, props: pr, tt: find('title'), ck: find('checkbox', P('check'), /완료|done|clear/i), rel: find('relation', P('rel'), /프로젝트|project|연구/i), ord: find('number', P('order'), /정렬|순서|order|sort/i), dt: P('date') === '-' ? '' : find('date', P('date'), /기한|마감|날짜|일정|due|date/i) };
     if (S.ord && !/정렬|순서|order|sort/i.test(S.ord) && !P('order')) S.ord = '';
     S.relDs = S.rel && pr[S.rel].relation ? pr[S.rel].relation.data_source_id || '' : '';
     if (S.relDs) { try { const ps = await query(S.relDs); projects = ps.map((p) => ({ id: nid(p.id), name: titleOf(p.properties) || '이름 없음', st: (Object.values(p.properties).find((x) => x.type === 'status') || {}).status, ct: p.created_time })).map((p) => ({ ...p, st: p.st ? p.st.name : '' })); } catch (e) { projects = []; } }
@@ -153,23 +164,26 @@
     if (DEMO) { render(); return; }
     const body = {}; if (cur !== '*' && S.rel) body.filter = { property: S.rel, relation: { contains: cur } };
     const rows = await query(S.ds, body);
-    items = rows.map((r) => ({ id: r.id, t: titleOf(r.properties), done: !!(S.ck && r.properties[S.ck] && r.properties[S.ck].checkbox), o: S.ord && r.properties[S.ord] ? r.properties[S.ord].number : null, ct: r.created_time }));
+    items = rows.map((r) => ({ id: r.id, t: titleOf(r.properties), done: !!(S.ck && r.properties[S.ck] && r.properties[S.ck].checkbox), o: S.ord && r.properties[S.ord] ? r.properties[S.ord].number : null, dt: S.dt && r.properties[S.dt] && r.properties[S.dt].date ? r.properties[S.dt].date.start : '', ct: r.created_time }));
     let lo = {}; try { lo = JSON.parse(localStorage.getItem('pd-todo-ord:' + DBID + ':' + cur) || '{}'); } catch (e) {}
     items.forEach((it) => { if (it.o == null && lo[it.id] != null) it.o = lo[it.id]; });
     items.sort((a, b) => (a.o == null) - (b.o == null) || (a.o ?? 0) - (b.o ?? 0) || (a.ct > b.ct ? 1 : -1));
     render();
   }
+  const dk = (n) => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  function dLabel(v) { if (!v) return ''; const day = v.slice(0, 10), diff = Math.round((new Date(day + 'T00:00:00') - new Date(dk(0) + 'T00:00:00')) / 864e5), tm = v.length > 10 ? ' ' + v.slice(11, 16) : ''; return (diff === 0 ? '오늘' : diff === 1 ? '내일' : diff === -1 ? '어제' : `${+day.slice(5, 7)}.${+day.slice(8, 10)}`) + tm; }
+  function dCls(v, done) { if (!v || done) return ''; const day = v.slice(0, 10); return day < dk(0) ? 'over' : day === dk(0) ? 'today' : ''; }
   function demoInit() {
     projects = [{ id: 'p1', name: '논문 리뷰 프로젝트' }, { id: 'p2', name: '실험 세팅' }];
     let saved = null; try { saved = JSON.parse(localStorage.getItem('pd-todo-demo') || 'null'); } catch (e) {}
-    items = saved || ['관련 연구 3편 정리', '데이터셋 다운로드', '베이스라인 코드 돌려보기', '교수님 미팅 자료 만들기', '실험 결과 표 정리'].map((t, i) => ({ id: 'd' + i, t, done: i < 1, o: i + 1 }));
+    items = saved || ['관련 연구 3편 정리', '데이터셋 다운로드', '베이스라인 코드 돌려보기', '교수님 미팅 자료 만들기', '실험 결과 표 정리'].map((t, i) => ({ id: 'd' + i, t, done: i < 1, o: i + 1, dt: ['', dk(0), dk(1), dk(-1) + 'T14:00:00+09:00', ''][i] })); S.dt = 'x';
     cur = 'p1'; S.rel = 'x'; fillProj(); render();
   }
   const saveDemo = () => { try { localStorage.setItem('pd-todo-demo', JSON.stringify(items)); } catch (e) {} };
 
   function render() {
     const vis = items.filter((it) => !hideDone || !it.done);
-    $('list').innerHTML = vis.length ? vis.map((it) => `<div class="row ${it.done ? 'done' : ''}" data-id="${it.id}"><span class="grip" title="끌어서 순서 바꾸기">${px('grip')}</span><span class="ck" role="checkbox" aria-checked="${it.done}"></span><span class="tx" tabindex="0">${esc(it.t)}</span><button class="del" title="삭제">${px('x')}</button></div>`).join('') : `<div class="empty">${items.length ? '모두 완료 ♥' : '할 일이 없어요'}</div>`;
+    $('list').innerHTML = vis.length ? vis.map((it) => `<div class="row ${it.done ? 'done' : ''}" data-id="${it.id}"><span class="grip" title="끌어서 순서 바꾸기">${px('grip')}</span><span class="ck" role="checkbox" aria-checked="${it.done}"></span><span class="tx" tabindex="0">${esc(it.t)}</span>${S.dt ? `<button class="dtb ${it.dt ? 'has' : ''} ${dCls(it.dt, it.done)}" title="날짜 정하기">${it.dt ? esc(dLabel(it.dt)) : px('cal')}</button>` : ''}<button class="del" title="삭제">${px('x')}</button></div>`).join('') : `<div class="empty">${items.length ? '모두 완료 ♥' : '할 일이 없어요'}</div>`;
     const d = items.filter((x) => x.done).length, p = items.length ? Math.round((d / items.length) * 100) : 0;
     $('cnt').textContent = `${items.length - d}개 남음 · ${d}개 완료`; $('pb').style.width = p + '%'; $('pct').textContent = `♥ ${p}%`;
     $('hide').classList.toggle('on', hideDone);
@@ -199,6 +213,7 @@
   // list events
   $('list').addEventListener('click', async (e) => {
     const row = e.target.closest('.row'); if (!row) return; const it = items.find((x) => x.id === row.dataset.id); if (!it) return;
+    if (e.target.closest('.dtb')) { openDate(it, row); return; }
     if (e.target.closest('.ck')) {
       it.done = !it.done; render(); if (it.done) sparks(e.clientX, e.clientY);
       if (S.ck || DEMO) patch(it.id, { [S.ck]: { checkbox: it.done } }).catch((er) => { it.done = !it.done; render(); toast('저장하지 못했어요: ' + er.message); });
@@ -220,6 +235,28 @@
     if (!v) { tx.textContent = it.t; return; } if (v === it.t) return; const old = it.t; it.t = v;
     patch(it.id, { [S.tt]: { title: [{ text: { content: v } }] } }).catch((er) => { it.t = old; render(); toast('저장하지 못했어요: ' + er.message); });
   });
+
+  // date picker
+  const tz = () => { const o = -new Date().getTimezoneOffset(), a = Math.abs(o); return (o >= 0 ? '+' : '-') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0'); };
+  function closeDate() { const d = document.querySelector('.dtp'); if (d) d.remove(); }
+  function openDate(it, row) {
+    closeDate(); const W = $('win').getBoundingClientRect(), r = row.getBoundingClientRect();
+    const d = document.createElement('div'); d.className = 'dtp';
+    const day = it.dt ? it.dt.slice(0, 10) : '', tm = it.dt && it.dt.length > 10 ? it.dt.slice(11, 16) : '';
+    d.innerHTML = `<div class="tb"><span class="ttl">날짜 정하기</span></div><div class="bd"><div class="qk"><button class="btn" data-q="0">오늘</button><button class="btn" data-q="1">내일</button><button class="btn" data-q="7">다음 주</button></div><input type="date" id="dtd" value="${day}"><div class="r"><label><input type="checkbox" id="dtt" ${tm ? 'checked' : ''}>시간</label><input type="time" id="dth" value="${tm || '09:00'}" ${tm ? '' : 'disabled'}></div><div class="ok">${it.dt ? '<button class="btn" data-v="clear">지우기</button>' : ''}<button class="btn" data-v="cancel">취소</button><button class="btn on" data-v="save">저장</button></div></div>`;
+    $('win').appendChild(d);
+    let top = r.bottom - W.top + 2; if (top + 170 > W.height) top = Math.max(30, r.top - W.top - 172); d.style.top = top + 'px';
+    d.querySelector('#dtt').onchange = (ev) => (d.querySelector('#dth').disabled = !ev.target.checked);
+    d.addEventListener('click', (ev) => {
+      ev.stopPropagation(); const q = ev.target.closest('[data-q]'); if (q) { d.querySelector('#dtd').value = dk(+q.dataset.q); return; }
+      const b = ev.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; if (v === 'cancel') return closeDate();
+      let nv = ''; if (v === 'save') { const dd = d.querySelector('#dtd').value; if (!dd) { d.querySelector('#dtd').focus(); return; } nv = d.querySelector('#dtt').checked ? `${dd}T${d.querySelector('#dth').value || '09:00'}:00${tz()}` : dd; }
+      const old = it.dt; it.dt = nv; closeDate(); render();
+      if (DEMO) { saveDemo(); return; }
+      api('PATCH', '/v1/pages/' + it.id, { properties: { [S.dt]: { date: nv ? { start: nv } : null } } }).catch((er) => { it.dt = old; render(); toast('날짜를 저장하지 못했어요: ' + er.message); });
+    });
+  }
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('.dtp') && !e.target.closest('.dtb')) closeDate(); });
 
   // drag & drop (mouse + touch)
   let drag = null;
