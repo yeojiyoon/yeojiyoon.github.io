@@ -133,18 +133,20 @@
   const titleOf = (pp) => { const k = Object.keys(pp || {}).find((x) => pp[x].type === 'title'); return k ? plain(pp[k].title) : ''; };
   async function query(dsId, body) { const out = []; let cur; for (let i = 0; i < 10; i++) { const r = await api('POST', `/v1/data_sources/${dsId}/query`, Object.assign({ page_size: 100 }, body || {}, cur ? { start_cursor: cur } : {})); out.push(...(r.results || []).filter((x) => x.object === 'page' && !x.in_trash)); if (!r.has_more) break; cur = r.next_cursor; } return out; }
 
-  let S = { ds: '', props: {}, tt: '', ck: '', rel: '', ord: '', relDs: '' }, projects = [], cur = '', items = [], hideDone = false;
+  let M = null, S = { ds: '', props: {}, tt: '', ck: '', rel: '', ord: '', relDs: '' }, projects = [], cur = '', items = [], hideDone = false;
   try { hideDone = localStorage.getItem('pd-todo-hide') === '1'; } catch (e) {}
   const LSK = 'pd-todo-proj:' + DBID;
 
   async function init() {
     if (DEMO) return demoInit();
-    let ds = DBID; try { const d = await api('GET', '/v1/databases/' + DBID); ds = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || DBID; } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
+    let ds = DBID, parentPage = ''; try { const d = await api('GET', '/v1/databases/' + DBID); ds = (d.data_sources && d.data_sources[0] && d.data_sources[0].id) || DBID; if (d.parent && d.parent.type === 'page_id') parentPage = d.parent.page_id; } catch (e) { if (e.status !== 404 && e.status !== 400) throw e; }
     const sc = await api('GET', '/v1/data_sources/' + ds), pr = sc.properties || {};
     const find = (type, want, re) => (want && pr[want] && pr[want].type === type ? want : Object.keys(pr).find((k) => pr[k].type === type && re && re.test(k)) || Object.keys(pr).find((k) => pr[k].type === type));
-    S = { ds, props: pr, tt: find('title'), ck: find('checkbox', P('check'), /완료|done|clear/i), rel: find('relation', P('rel'), /프로젝트|project|연구/i), ord: find('number', P('order'), /정렬|순서|order|sort/i), dt: P('date') === '-' ? '' : find('date', P('date'), /기한|마감|날짜|일정|due|date/i) };
+    S = { ds, props: pr, tt: find('title'), ck: find('checkbox', P('check'), /완료|done|clear/i), rel: P('rel') && pr[P('rel')] && pr[P('rel')].type === 'relation' ? P('rel') : Object.keys(pr).find((k) => pr[k].type === 'relation' && /프로젝트|project|연구/i.test(k)) || '', link: P('mirror') === '-' ? '' : Object.keys(pr).find((k) => pr[k].type === 'relation' && /캘린더|calendar|task/i.test(k)) || '', ord: find('number', P('order'), /정렬|순서|order|sort/i), dt: P('date') === '-' ? '' : find('date', P('date'), /기한|마감|날짜|일정|due|date/i) };
     if (S.ord && !/정렬|순서|order|sort/i.test(S.ord) && !P('order')) S.ord = '';
     S.relDs = S.rel && pr[S.rel].relation ? pr[S.rel].relation.data_source_id || '' : '';
+    if (S.link && pr[S.link].relation && pr[S.link].relation.data_source_id) { try { const mds = pr[S.link].relation.data_source_id, ms = (await api('GET', '/v1/data_sources/' + mds)).properties || {}, mk = (t, re) => Object.keys(ms).find((k) => ms[k].type === t && (!re || re.test(k))) || (re ? Object.keys(ms).find((k) => ms[k].type === t) : '');
+      M = { ds: mds, tt: mk('title'), dt: mk('date', /작업|기간|날짜|일정|기한|date/i), ck: mk('checkbox', /완료|done/i), proj: Object.keys(ms).find((k) => ms[k].type === 'relation' && /프로젝트|project/i.test(k)) || '', page: parentPage }; } catch (e) { M = null; } }
     if (S.relDs) { try { const ps = await query(S.relDs); projects = ps.map((p) => ({ id: nid(p.id), name: titleOf(p.properties) || '이름 없음', st: (Object.values(p.properties).find((x) => x.type === 'status') || {}).status, ct: p.created_time })).map((p) => ({ ...p, st: p.st ? p.st.name : '' })); } catch (e) { projects = []; } }
     projects.sort((a, b) => (a.st === '완료') - (b.st === '완료') || (b.ct > a.ct ? 1 : -1));
     const want = P('project'); let saved = '', at = ''; try { const o = JSON.parse(localStorage.getItem(LSK) || '{}'); saved = o.id || ''; at = o.at || ''; } catch (e) {}
@@ -164,7 +166,7 @@
     if (DEMO) { render(); return; }
     const body = {}; if (cur !== '*' && S.rel) body.filter = { property: S.rel, relation: { contains: cur } };
     const rows = await query(S.ds, body);
-    items = rows.map((r) => ({ id: r.id, t: titleOf(r.properties), done: !!(S.ck && r.properties[S.ck] && r.properties[S.ck].checkbox), o: S.ord && r.properties[S.ord] ? r.properties[S.ord].number : null, dt: S.dt && r.properties[S.dt] && r.properties[S.dt].date ? r.properties[S.dt].date.start : '', ct: r.created_time }));
+    items = rows.map((r) => ({ id: r.id, t: titleOf(r.properties), done: !!(S.ck && r.properties[S.ck] && r.properties[S.ck].checkbox), o: S.ord && r.properties[S.ord] ? r.properties[S.ord].number : null, link: S.link && r.properties[S.link] && r.properties[S.link].relation && r.properties[S.link].relation[0] ? r.properties[S.link].relation[0].id : '', dt: S.dt && r.properties[S.dt] && r.properties[S.dt].date ? r.properties[S.dt].date.start : '', ct: r.created_time }));
     let lo = {}; try { lo = JSON.parse(localStorage.getItem('pd-todo-ord:' + DBID + ':' + cur) || '{}'); } catch (e) {}
     items.forEach((it) => { if (it.o == null && lo[it.id] != null) it.o = lo[it.id]; });
     items.sort((a, b) => (a.o == null) - (b.o == null) || (a.o ?? 0) - (b.o ?? 0) || (a.ct > b.ct ? 1 : -1));
@@ -216,12 +218,13 @@
     if (e.target.closest('.dtb')) { openDate(it, row); return; }
     if (e.target.closest('.ck')) {
       it.done = !it.done; render(); if (it.done) sparks(e.clientX, e.clientY);
+      if (it.link) mirror(it, 'done');
       if (S.ck || DEMO) patch(it.id, { [S.ck]: { checkbox: it.done } }).catch((er) => { it.done = !it.done; render(); toast('저장하지 못했어요: ' + er.message); });
     } else if (e.target.closest('.del')) {
       if (!(await ask(`「${esc(it.t)}」<br>정말 삭제할까요?`))) return;
       const i = items.indexOf(it); items.splice(i, 1); render();
       if (DEMO) { saveDemo(); return; }
-      api('PATCH', '/v1/pages/' + it.id, { in_trash: true }).catch((er) => { items.splice(i, 0, it); render(); toast('삭제하지 못했어요: ' + er.message); });
+      mirror(it, 'delete'); api('PATCH', '/v1/pages/' + it.id, { in_trash: true }).catch((er) => { items.splice(i, 0, it); render(); toast('삭제하지 못했어요: ' + er.message); });
     } else if (e.target.closest('.tx')) { const tx = e.target.closest('.tx'); if (tx.isContentEditable) return; tx.contentEditable = 'plaintext-only'; if (tx.contentEditable !== 'plaintext-only') tx.contentEditable = 'true'; tx.focus(); const r = document.createRange(); r.selectNodeContents(tx); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   });
   $('list').addEventListener('keydown', (e) => {
@@ -233,8 +236,23 @@
     const tx = e.target.closest && e.target.closest('.tx'); if (!tx || !tx.isContentEditable) return; tx.contentEditable = 'false';
     const it = items.find((x) => x.id === tx.closest('.row').dataset.id); const v = tx.textContent.replace(/\s+/g, ' ').trim(); if (!it) return;
     if (!v) { tx.textContent = it.t; return; } if (v === it.t) return; const old = it.t; it.t = v;
+    if (it.link) mirror(it, 'title');
     patch(it.id, { [S.tt]: { title: [{ text: { content: v } }] } }).catch((er) => { it.t = old; render(); toast('저장하지 못했어요: ' + er.message); });
   });
+
+  // mirror to main calendar DB
+  async function mirror(it, what) {
+    if (!M || DEMO || String(it.id).startsWith('tmp')) return;
+    try {
+      if (what === 'delete') { if (it.link) await api('PATCH', '/v1/pages/' + it.link, { in_trash: true }); return; }
+      if (!it.dt) { if (it.link) { const l = it.link; it.link = ''; await api('PATCH', '/v1/pages/' + l, { in_trash: true }); await api('PATCH', '/v1/pages/' + it.id, { properties: { [S.link]: { relation: [] } } }); } return; }
+      const props = {}; if (M.tt) props[M.tt] = { title: [{ text: { content: it.t } }] }; if (M.dt) props[M.dt] = { date: { start: it.dt } }; if (M.ck) props[M.ck] = { checkbox: !!it.done };
+      if (it.link) { await api('PATCH', '/v1/pages/' + it.link, { properties: props }); return; }
+      if (M.proj && M.page) props[M.proj] = { relation: [{ id: M.page }] };
+      const pg = await api('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: M.ds }, properties: props }); it.link = pg.id;
+      await api('PATCH', '/v1/pages/' + it.id, { properties: { [S.link]: { relation: [{ id: pg.id }] } } });
+    } catch (e) { toast('캘린더 연동 실패: ' + e.message); }
+  }
 
   // date picker
   const tz = () => { const o = -new Date().getTimezoneOffset(), a = Math.abs(o); return (o >= 0 ? '+' : '-') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0'); };
@@ -253,7 +271,7 @@
       let nv = ''; if (v === 'save') { const dd = d.querySelector('#dtd').value; if (!dd) { d.querySelector('#dtd').focus(); return; } nv = d.querySelector('#dtt').checked ? `${dd}T${d.querySelector('#dth').value || '09:00'}:00${tz()}` : dd; }
       const old = it.dt; it.dt = nv; closeDate(); render();
       if (DEMO) { saveDemo(); return; }
-      api('PATCH', '/v1/pages/' + it.id, { properties: { [S.dt]: { date: nv ? { start: nv } : null } } }).catch((er) => { it.dt = old; render(); toast('날짜를 저장하지 못했어요: ' + er.message); });
+      api('PATCH', '/v1/pages/' + it.id, { properties: { [S.dt]: { date: nv ? { start: nv } : null } } }).then(() => mirror(it, 'date')).catch((er) => { it.dt = old; render(); toast('날짜를 저장하지 못했어요: ' + er.message); });
     });
   }
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('.dtp') && !e.target.closest('.dtb')) closeDate(); });
